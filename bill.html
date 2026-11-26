@@ -1209,7 +1209,7 @@ button:hover{background:#f0f4ff}
   <div class="g2">
     <div class="card">
       <div class="card-title">วางข้อความจาก LINE</div>
-      <textarea id="rawtxt" placeholder="บิน   อุดร&#10;&#10;เจาะ ก  5&#10;ดำ ก   5&#10;&#10;ลุงสม + ดำรงค์&#10;6/5   ญ"></textarea>
+      <textarea id="rawtxt" placeholder="ร้านตัวอย่าง   ขอนแก่น&#10;&#10;เจาะ ก  5&#10;ดำ ก   5&#10;&#10;ขนส่ง + ดำรงค์&#10;6/5   ญ"></textarea>
       <div class="hint">✅ ระบบดึงราคาจากตารางอัตโนมัติ · บันทึกประวัติอัตโนมัติ</div>
       <!-- ประเภทเอกสาร -->
       <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap">
@@ -3208,7 +3208,7 @@ function parseText(txt) {
       if(bm)box=bm[0].trim()==="ก"?"กลาง":bm[0].trim()==="ล"?"เล็ก":"ใหญ่";
       return;
     }
-    /* เบอร์โทร: 10 หลัก มีหรือไม่มีขีด เช่น 0961234567, 096-0919695, 083-9747-403 */
+    /* เบอร์โทร: 10 หลัก มีหรือไม่มีขีด เช่น 0812345678, 081-234-5678, 081-2345-678 */
     var pm=l.match(/^(0[6-9][\d\-]{8,11})$/);
     if(pm){phones.push(pm[1]);return;}
   });
