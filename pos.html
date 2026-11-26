@@ -1025,6 +1025,13 @@ body.navc main{padding-left:max(18px,env(safe-area-inset-left))}
 .bsum-tot{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;font-size:15px}.bsum-tot b{font-size:20px;color:#0b3a6e}
 .bsum-tb{margin-top:8px}.bsum-tb th,.bsum-tb td{text-align:center;white-space:nowrap}.bsum-tb th:first-child,.bsum-tb td:first-child{text-align:left;white-space:normal}
 .bsum-tb tbody tr{cursor:pointer}.bsum-tb tbody tr:hover{background:#eef5ff}.bsum-tb tfoot td{font-weight:800;border-top:2px solid #cfdcec}
+.pcat-bar{margin-top:-6px}.purchase-filter.pcat{background:#fff}
+.catpill{font-size:14px;opacity:.85}
+.sentto{font-size:12px;color:#176c3e;margin-top:3px}
+.pager{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:12px 0 4px}
+.pager .pg{min-width:44px;height:42px;padding:0 12px;border-radius:10px;border:1px solid #cfdcec;background:#fff;color:#16325c;font:inherit;font-weight:800;font-size:15px;cursor:pointer}
+.pager .pg.on{background:#16325c;color:#fff;border-color:#16325c}.pager .pg:disabled{opacity:.4;cursor:default}
+.pager .pg-gap{padding:0 4px;color:#8aa0b8}.pager .small{margin-left:6px}
 </style>
 </head>
 <body>
@@ -1108,7 +1115,9 @@ body.navc main{padding-left:max(18px,env(safe-area-inset-left))}
     <button type="button" class="purchase-filter filter-additional" id="filterAdditional" aria-pressed="false" onclick="setPurchaseFilter('additional')">↻ รอสั่งเพิ่ม <b id="pFilterCountAdditional">0</b></button>
     <button type="button" class="purchase-filter filter-completed" id="filterCompleted" aria-pressed="false" onclick="setPurchaseFilter('completed')">✓ สั่งครบแล้ว <b id="pFilterCountCompleted">0</b></button>
   </div>
+  <div class="purchase-filter-bar pcat-bar" id="pCatBar" role="group" aria-label="กรองตามหมวดสินค้า"></div>
   <div class="tablewrap" id="purchaseTable"></div>
+  <div id="purchasePager"></div>
    </div>
    <div class="grid2 purchase-layout">
     <div class="panel plan-panel"><h2>สรุปต้องสั่ง แยกตาม Supplier</h2><p class="small muted">รายการใหม่จะเป็นรอบถัดไปของ Supplier นั้นโดยอัตโนมัติ · คัดลอกเฉพาะยอดค้าง ไม่รวมที่ส่งไปแล้ว · วันที่ 9/11 + ชื่อสินค้า เว้น 6 ช่อง และจำนวน</p><div id="supplierPlans"></div></div>
@@ -1401,6 +1410,29 @@ function customerChangeBanner(plan){return (plan&&(plan.customerChanges||[]).len
 window.addItemsToOrder=oid=>{editOrderById(oid);const o=db.orders.find(x=>x.id===oid);const c=o&&getCustomer(o.customerId);$('editingNotice').innerHTML=`<span class="tag orange">➕ เพิ่มสินค้าในออเดอร์ ${esc(c?.name||'')} (${esc(dmyShort(o?.date||''))})</span> · เลือกสินค้าเพิ่ม แล้วกด “✓ ยืนยันออเดอร์” — หน้ากล่องและบิลจะตามให้`;setTimeout(()=>{const s=$('prodSearch');if(s){s.scrollIntoView({behavior:'smooth',block:'center'});s.focus()}},150)};
 
 
+// ══════════ V7.15 · หมวดสินค้า (หมึก/กุ้ง/ปู/หอย/ปลา) + แบ่งหน้าในหน้าสั่งแพ ══════════
+const CAT_ORDER=['หมึก','กุ้ง','ปู','หอย','ปลา','อื่นๆ'];
+const CAT_ICON={'หมึก':'🦑','กุ้ง':'🦐','ปู':'🦀','หอย':'🦪','ปลา':'🐟','อื่นๆ':'📦'};
+const _catCache=new Map();
+// เหมือน getCatOf ของระบบบิล: หมวดจากตารางราคา (dp_v4) ก่อน แล้วค่อยเดาจากชื่อ
+function posCatOf(name){name=String(name||'').trim();if(_catCache.has(name))return _catCache.get(name);let cat='';
+ const e=INV.prices.find(p=>p.name===name)||INV.prices.find(p=>p.code&&name.indexOf(p.code)>=0)||(typeof invFindEntry==='function'?invFindEntry(name):null);
+ if(e&&e.category&&CAT_ORDER.includes(e.category))cat=e.category;
+ if(!cat){const s=name;if(/กุ้ง|โก๋|ก้ามกราม/.test(s))cat='กุ้ง';else if(/ปู|กั้ง/.test(s))cat='ปู';else if(/หมึก|เจาะ|ผ่า|กล้วยลอก|^ลอก|ลอก |ลอกหนัง|^หอม|หอม |ศอก|^ปีก|ปีกใหญ่|^ดำ(\s|$)|หัวกลม|หัวผ่า|สายขาว|อเจน|ไส้ตัน|ผ้าขี้ริ้ว/.test(s))cat='หมึก';else if(/หอย|นางรม/.test(s))cat='หอย';else if(/ปลา/.test(s))cat='ปลา';else cat='อื่นๆ'}
+ _catCache.set(name,cat);return cat}
+function catChips(list,cur,fn){const cnt=new Map();list.forEach(x=>{const c=posCatOf(x);cnt.set(c,(cnt.get(c)||0)+1)});const cats=CAT_ORDER.filter(c=>cnt.get(c));
+ return `<span class="purchase-filter-caption">หมวดสินค้า</span><button type="button" class="purchase-filter${cur==='all'?' is-active':''}" onclick="${fn}('all')">ทั้งหมด <b>${list.length}</b></button>`+cats.map(c=>`<button type="button" class="purchase-filter pcat${cur===c?' is-active':''}" onclick="${fn}('${c}')">${CAT_ICON[c]} ${c} <b>${cnt.get(c)}</b></button>`).join('')}
+let pCat='all',pPage=1,pPageKey='';const P_PAGE=10;
+window.setPurchaseCat=c=>{pCat=c;pPage=1;renderPurchase()};
+window.setPurchasePage=n=>{pPage=n;renderPurchase();const t=$('purchaseTable');if(t)t.scrollIntoView({behavior:'smooth',block:'start'})};
+function pagerHtml(total,page,fn){const pages=Math.ceil(total/P_PAGE);if(pages<=1)return '';const btn=(k,l,dis)=>`<button type="button" class="pg${k===page?' on':''}" ${dis?'disabled':''} onclick="${fn}(${k})">${l}</button>`;
+ const nums=[];for(let i=1;i<=pages;i++){if(i===1||i===pages||Math.abs(i-page)<=2)nums.push(i);else if(nums[nums.length-1]!=='…')nums.push('…')}
+ return `<div class="pager">${btn(page-1,'‹ ก่อนหน้า',page<=1)}${nums.map(k=>k==='…'?'<span class="pg-gap">…</span>':btn(k,k)).join('')}${btn(page+1,'ถัดไป ›',page>=pages)}<span class="small muted">แสดง ${(page-1)*P_PAGE+1}–${Math.min(total,page*P_PAGE)} จาก ${total} รายการ</span></div>`}
+// ส่งแพแล้วให้ใคร (รอบที่ยืนยันแล้ว ของวันนั้น)
+function sentTo(date,pid){const m=new Map();db.purchases.filter(p=>p.date===date&&p.productId===pid&&!p.voidedAt&&n(p.qty)>0).forEach(p=>m.set(p.supplierId,num((m.get(p.supplierId)||0)+n(p.qty))));
+ return m.size?`<div class="sentto">ส่งแพแล้ว: ${[...m].map(([s,q])=>`<b>${esc(getSupplier(s)?.name||'?')}</b> ${kg(q)}`).join(' · ')}</div>`:''}
+let psCat='all';window.setPsCat=c=>{psCat=c;renderPurchaseSummary()};
+
 // ══════════ V7.13 · สรุปที่สั่ง Supplier แล้ว (รายวัน/ช่วงวัน) ══════════
 let pTab='plan',psFrom='',psTo='',psBasis='date';
 const isoLocal=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -1409,14 +1441,15 @@ const sentDay=p=>{const t=p.sentAt||p.createdAt;if(!t)return p.date;const d=new 
 window.setPurchaseTab=t=>{pTab=t;$('pPlanView').style.display=t==='plan'?'':'none';$('pSumView').style.display=t==='sum'?'':'none';$('ptabPlan').classList.toggle('on',t==='plan');$('ptabSum').classList.toggle('on',t==='sum');if(t==='sum')renderPurchaseSummary()};
 window.psQuick=k=>{const td=today();if(k==='today'){psFrom=psTo=td}else if(k==='yday'){psFrom=psTo=addDaysIso(td,-1)}else if(k==='tmr'){psFrom=psTo=addDaysIso(td,1)}else{psTo=td;psFrom=addDaysIso(td,-(+k-1))}renderPurchaseSummary()};
 window.psSet=()=>{psFrom=$('psFrom').value||today();psTo=$('psTo').value||psFrom;if(psTo<psFrom)[psFrom,psTo]=[psTo,psFrom];psBasis=$('psBasis').value;renderPurchaseSummary()};
-function psData(){const recs=db.purchases.filter(p=>!p.voidedAt&&n(p.qty)>0).map(p=>({p,day:psBasis==='sent'?sentDay(p):p.date})).filter(x=>x.day>=psFrom&&x.day<=psTo);
+function psRecs(){return db.purchases.filter(p=>!p.voidedAt&&n(p.qty)>0).map(p=>({p,day:psBasis==='sent'?sentDay(p):p.date,name:getProduct(p.productId)?.name||p.productName||'?'})).filter(x=>x.day>=psFrom&&x.day<=psTo)}
+function psData(){const recs=psRecs().filter(x=>psCat==='all'||posCatOf(x.name)===psCat);
  const sup=new Map();recs.forEach(({p,day})=>{const sid=p.supplierId||'';if(!sup.has(sid))sup.set(sid,{sid,name:getSupplier(sid)?.name||'ไม่พบชื่อแพ',kg:0,rounds:new Set(),items:new Map(),days:new Map()});const s=sup.get(sid);
   const name=getProduct(p.productId)?.name||p.productName||'?',key=p.productId||name;s.kg=num(s.kg+n(p.qty));s.rounds.add(p.batchId||`legacy:${p.date}:${sid}`);s.days.set(day,num((s.days.get(day)||0)+n(p.qty)));
   const it=s.items.get(key)||{name,kg:0,days:new Map()};it.kg=num(it.kg+n(p.qty));it.days.set(day,num((it.days.get(day)||0)+n(p.qty)));s.items.set(key,it)});
  return [...sup.values()].sort((a,b)=>b.kg-a.kg)}
 const dShort=iso=>{const [y,m,d]=iso.split('-');return `${+d}/${+m}`};
 function psRangeLabel(){return psFrom===psTo?(psFrom===today()?'วันนี้ '+dShort(psFrom):dShort(psFrom)+'/'+(+psFrom.slice(0,4)+543)):`${dShort(psFrom)} – ${dShort(psTo)}`}
-function psCopyText(s){const items=[...s.items.values()].sort((a,b)=>a.name.localeCompare(b.name,'th'));return `สรุปสั่ง ${s.name} · ${psRangeLabel()}\n`+items.map(i=>`${i.name}      ${kg(i.kg)}`).join('\n')+`\nรวม ${kg(s.kg)} กก.`}
+function psCopyText(s){const items=[...s.items.values()].sort((a,b)=>a.name.localeCompare(b.name,'th'));return `สรุปสั่ง ${s.name} · ${psRangeLabel()}${psCat!=='all'?' · หมวด'+psCat:''}\n`+items.map(i=>`${i.name}      ${kg(i.kg)}`).join('\n')+`\nรวม ${kg(s.kg)} กก.`}
 window.psCopy=sid=>{const s=psData().find(x=>x.sid===sid);if(!s)return;const t=psCopyText(s);(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('คัดลอกสรุป '+s.name+' แล้ว')).catch(()=>prompt('คัดลอกข้อความนี้',t))};
 function renderPurchaseSummary(){const el=$('pSumView');if(!el||pTab!=='sum')return;if(!psFrom){psFrom=psTo=today()}
  const data=psData(),multi=psFrom!==psTo,total=num(data.reduce((a,s)=>a+s.kg,0)),rounds=data.reduce((a,s)=>a+s.rounds.size,0);
@@ -1425,6 +1458,7 @@ function renderPurchaseSummary(){const el=$('pSumView');if(!el||pTab!=='sum')ret
  const head=`<div class="panel"><div class="split-head"><div><h2 style="margin-bottom:5px">สรุปที่สั่ง Supplier แล้ว</h2><div class="small muted">นับเฉพาะรอบที่กด “ยืนยันว่าได้ส่งแพแล้ว” · ไม่นับรอบที่ยกเลิก</div></div></div>
   <div class="dchips" style="margin-top:12px">${chip('today','วันนี้')}${chip('yday','เมื่อวาน')}${chip('tmr','พรุ่งนี้')}${chip('7','7 วัน')}${chip('30','30 วัน')}</div>
   <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><label class="small muted">ตั้งแต่</label><input type="date" id="psFrom" class="datefield" value="${psFrom}" onchange="psSet()"><label class="small muted">ถึง</label><input type="date" id="psTo" class="datefield" value="${psTo}" onchange="psSet()"><label class="small muted">นับตาม</label><select id="psBasis" onchange="psSet()" style="width:auto"><option value="date"${psBasis==='date'?' selected':''}>วันที่ส่งของ (ตามออเดอร์)</option><option value="sent"${psBasis==='sent'?' selected':''}>วันที่กดสั่งแพ</option></select></div>
+  <div class="purchase-filter-bar" style="margin-top:10px">${catChips([...new Set(psRecs().map(x=>x.name))],psCat,'setPsCat')}</div>
   <div class="ps-total"><div><span class="small muted">ช่วง</span><b>${esc(psRangeLabel())}</b></div><div><span class="small muted">รวมสั่ง</span><b>${kg(total)} กก.</b></div><div><span class="small muted">Supplier</span><b>${data.length} เจ้า</b></div><div><span class="small muted">รอบสั่ง</span><b>${rounds} รอบ</b></div></div></div>`;
  if(!data.length){el.innerHTML=head+'<div class="panel"><div class="empty">ยังไม่มีรอบสั่ง Supplier ที่ยืนยันแล้วในช่วงนี้</div></div>';return}
  const matrix=multi&&days.length<=31?`<div class="panel"><h2>แยกรายวัน (กก.)</h2><div class="tablewrap"><table class="ps-mx"><thead><tr><th>วันที่</th>${data.map(s=>`<th>${esc(s.name)}</th>`).join('')}<th>รวม</th></tr></thead><tbody>${days.filter(d=>data.some(s=>s.days.get(d))).map(d=>`<tr><td>${dShort(d)}</td>${data.map(s=>`<td>${s.days.get(d)?kg(s.days.get(d)):'<span class="muted">—</span>'}</td>`).join('')}<td><b>${kg(data.reduce((a,s)=>a+(s.days.get(d)||0),0))}</b></td></tr>`).join('')}</tbody></table></div></div>`:'';
@@ -1595,7 +1629,7 @@ window.setPlanSupplier=setPlanSupplier;
 let purchaseSupplierFilter='all';
 function setPurchaseFilter(which){
  if(!['all','assigned','unassigned','additional','completed'].includes(which))return;
- purchaseSupplierFilter=which;
+ purchaseSupplierFilter=which;pPage=1;
  renderPurchase();
 }
 window.setPurchaseFilter=setPurchaseFilter;
@@ -1644,7 +1678,7 @@ function renderPurchase(){
   const btn=$('filter'+name),selected=purchaseSupplierFilter===key;
   btn.classList.toggle('is-active',selected);btn.setAttribute('aria-pressed',selected?'true':'false');
  }
- const visibleRows=rows.filter(x=>{
+ const statusRows=rows.filter(x=>{
   if(purchaseSupplierFilter==='all')return true;
   if(purchaseSupplierFilter==='assigned')return x.remaining>0&&!!x.id;
   if(purchaseSupplierFilter==='unassigned')return x.remaining>0&&!x.id;
@@ -1652,10 +1686,16 @@ function renderPurchase(){
   if(purchaseSupplierFilter==='completed')return x.ordered>0&&x.remaining<=0;
   return true;
  });
+ $('pCatBar').innerHTML=catChips(statusRows.map(x=>x.name),pCat,'setPurchaseCat');
+ const visibleRows=statusRows.filter(x=>pCat==='all'||posCatOf(x.name)===pCat);
+ if(pPageKey!==date+'|'+purchaseSupplierFilter+'|'+pCat){pPageKey=date+'|'+purchaseSupplierFilter+'|'+pCat;pPage=1}
+ const pages=Math.max(1,Math.ceil(visibleRows.length/P_PAGE));if(pPage>pages)pPage=pages;
+ const pagedRows=visibleRows.slice((pPage-1)*P_PAGE,pPage*P_PAGE);
+ $('purchasePager').innerHTML=pagerHtml(visibleRows.length,pPage,'setPurchasePage');
  const excess=rows.filter(x=>x.over>0);
  $('purchaseAlert').innerHTML=excess.length?`<div class="notice" style="margin:14px 0">⚠ <b>ตรวจสอบยอดสั่งเกิน ${kg(excess.reduce((a,x)=>a+x.over,0))} กก.</b> เนื่องจากยอดลูกค้าเปลี่ยนหลังส่งแพแล้ว — ประวัติรอบที่ส่งไม่ถูกแก้ไขอัตโนมัติ กรุณาคุยกับ Supplier ก่อน</div>`:'';
  const head='<table><thead><tr><th>สินค้า / ไซซ์</th><th class="right">ลูกค้าสั่ง</th><th class="right">สั่งแพแล้ว</th><th class="right">ยังต้องสั่ง</th><th>เลือกแพต้นทาง</th></tr></thead><tbody>';
- const body=visibleRows.length?visibleRows.map(x=>`<tr class="${!x.id&&x.remaining>0?'purchase-row-unassigned':''}"><td><b>${esc(x.name)}</b>${x.over?`<div class="tag red">สั่งเกิน ${kg(x.over)} กก.</div>`:''}${!x.id&&x.remaining>0?'<div class="purchase-unassigned-note">● ยังไม่ได้เลือกแพต้นทาง</div>':''}${x.hasRounds&&x.remaining>0?'<div class="round-ribbon">↻ รายการเพิ่มหลังสั่งแพแล้ว</div>':''}</td><td class="right">${kg(x.ordered)}</td><td class="right">${kg(x.done)}</td><td class="right"><b>${kg(x.remaining)} กก.</b></td><td><select class="inline-select" aria-label="เลือก Supplier ของ ${esc(x.name)}" onchange="setPlanSupplier('${esc(x.pid)}',this.value)">${opts(db.suppliers,x.id,'ยังไม่เลือก Supplier')}</select><div class="small muted" style="margin-top:4px">${esc(x.reason)}</div></td></tr>`).join(''):`<tr><td colspan="5"><div class="empty">${rows.length?'ไม่มีสินค้าตามตัวกรองนี้':'ยังไม่มีออเดอร์ยืนยันสำหรับวันที่ '+esc(date)}</div></td></tr>`;
+ const body=visibleRows.length?pagedRows.map(x=>`<tr class="${!x.id&&x.remaining>0?'purchase-row-unassigned':''}"><td><b>${esc(x.name)}</b> <span class="catpill">${CAT_ICON[posCatOf(x.name)]||''}</span>${sentTo(date,x.pid)}${x.over?`<div class="tag red">สั่งเกิน ${kg(x.over)} กก.</div>`:''}${!x.id&&x.remaining>0?'<div class="purchase-unassigned-note">● ยังไม่ได้เลือกแพต้นทาง</div>':''}${x.hasRounds&&x.remaining>0?'<div class="round-ribbon">↻ รายการเพิ่มหลังสั่งแพแล้ว</div>':''}</td><td class="right">${kg(x.ordered)}</td><td class="right">${kg(x.done)}</td><td class="right"><b>${kg(x.remaining)} กก.</b></td><td><select class="inline-select" aria-label="เลือก Supplier ของ ${esc(x.name)}" onchange="setPlanSupplier('${esc(x.pid)}',this.value)">${opts(db.suppliers,x.id,'ยังไม่เลือก Supplier')}</select><div class="small muted" style="margin-top:4px">${esc(x.reason)}</div></td></tr>`).join(''):`<tr><td colspan="5"><div class="empty">${rows.length?'ไม่มีสินค้าตามตัวกรองนี้':'ยังไม่มีออเดอร์ยืนยันสำหรับวันที่ '+esc(date)}</div></td></tr>`;
  $('purchaseTable').innerHTML=head+body+'</tbody></table>';
  const pending=visibleRows.filter(x=>x.remaining>0);
  const by=new Map();pending.forEach(x=>{const sid=x.id||'';if(!by.has(sid))by.set(sid,[]);by.get(sid).push(x)});
