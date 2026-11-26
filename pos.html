@@ -1021,6 +1021,8 @@ body.navc main{padding-left:max(18px,env(safe-area-inset-left))}
 .btn.btn-confirm:hover{background:#15803d!important}
 .qbox{display:inline-block;margin:4px 0 2px;font-size:13px;font-weight:800;color:#0b3a6e;background:#eaf2fb;border-radius:8px;padding:3px 8px}.qbox small{font-weight:600;color:#5b7190}
 .bsum{border:1px solid #d6e4f3;background:#f7fbff;border-radius:16px;padding:12px 14px;margin:6px 0 14px}
+.bsum-closed{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;width:100%;text-align:left;font:inherit;font-size:15px;color:#16325c;cursor:pointer}.bsum-closed b{color:#0b3a6e}
+.bsum-tg{margin-left:auto;border:1px solid #cfdcec;background:#fff;color:#0b5cad;border-radius:10px;padding:7px 12px;font:inherit;font-size:14px;font-weight:800;cursor:pointer}.bsum-head .bsum-tg{margin-left:6px}
 .bsum-head{display:flex;flex-direction:column;gap:8px}.bsum-head .dchip{margin-left:4px}
 .bsum-tot{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;font-size:15px}.bsum-tot b{font-size:20px;color:#0b3a6e}
 .bsum-tb{margin-top:8px}.bsum-tb th,.bsum-tb td{text-align:center;white-space:nowrap}.bsum-tb th:first-child,.bsum-tb td:first-child{text-align:left;white-space:normal}
@@ -1292,14 +1294,16 @@ let showDoneQueue=false;
 // ══════════ V7.14 · สรุปจำนวนกล่อง ญ / ล ต่อลูกค้า + ต่อวัน ══════════
 function boxCounts(plan){const r={L:0,S:0,n:0};(plan?.boxes||[]).forEach(b=>{if(b.type==='ล')r.S++;else r.L++;r.n++});return r}
 const boxCountTxt=c=>`ญ ${c.L} · ล ${c.S}`;
-let boxSumDay='';
+let boxSumDay='',boxSumOpen=false; // เปิดหน้าใหม่ = พับไว้เสมอ
+window.toggleBoxSum=()=>{boxSumOpen=!boxSumOpen;renderBoxQueue()};
 window.setBoxSumDay=d=>{boxSumDay=d;renderBoxQueue()};
 function boxDaySummary(pending,done){const all=pending.concat(done);if(!all.length)return '';const days=[...new Set(all.map(x=>x.date))].sort();const td=today();
  if(!boxSumDay||!days.includes(boxSumDay))boxSumDay=days.includes(td)?td:days[0];
  const rows=all.filter(x=>x.date===boxSumDay).map(x=>{const c=boxCounts(x.plan);return{x,c,name:getCustomer(x.cid)?.name||'?',st:!x.plan?0:(x.plan.confirmedAt?2:1)}}).sort((a,b)=>b.st-a.st||a.name.localeCompare(b.name,'th'));
  const T=rows.reduce((a,r)=>({L:a.L+r.c.L,S:a.S+r.c.S,n:a.n+r.c.n,kg:a.kg+n(r.x.kg)}),{L:0,S:0,n:0,kg:0});const ok=rows.filter(r=>r.st===2).length,notStart=rows.filter(r=>r.st===0).length;
  const stTag=r=>r.st===2?'<span class="tag green">ยืนยันแล้ว</span>':r.st===1?'<span class="tag orange">กำลังจัด</span>':'<span class="tag">ยังไม่เริ่ม</span>';
- return `<div class="bsum"><div class="bsum-head"><div><b>📦 สรุปกล่อง</b> ${days.length>1?days.map(d=>`<button type="button" class="dchip${d===boxSumDay?' on':''}" onclick="setBoxSumDay('${esc(d)}')">${esc(dayLabel(d))}</button>`).join(''):`<span class="small muted">${esc(dayLabel(boxSumDay))}</span>`}</div>
+ if(!boxSumOpen)return `<button type="button" class="bsum bsum-closed" onclick="toggleBoxSum()"><b>📦 สรุปกล่อง</b><span class="small muted">${esc(dayLabel(boxSumDay))}</span><span>ญ <b>${T.L}</b> · ล <b>${T.S}</b> · รวม <b>${T.n}</b> กล่อง</span><span class="small muted">ยืนยันแล้ว ${ok}/${rows.length} ราย</span><span class="bsum-tg">▼ เปิดดู</span></button>`;
+ return `<div class="bsum"><div class="bsum-head"><div><b>📦 สรุปกล่อง</b> <button type="button" class="bsum-tg" onclick="toggleBoxSum()">▲ พับเก็บ</button> ${days.length>1?days.map(d=>`<button type="button" class="dchip${d===boxSumDay?' on':''}" onclick="setBoxSumDay('${esc(d)}')">${esc(dayLabel(d))}</button>`).join(''):`<span class="small muted">${esc(dayLabel(boxSumDay))}</span>`}</div>
  <div class="bsum-tot"><span>ญ <b>${T.L}</b></span><span>ล <b>${T.S}</b></span><span>รวม <b>${T.n}</b> กล่อง</span><span class="small muted">ยืนยันแล้ว ${ok}/${rows.length} ราย${notStart?` · ยังไม่เริ่ม ${notStart} ราย (ยังไม่นับกล่อง)`:''}</span><button type="button" class="btn outline sm" onclick="copyBoxDaySummary()">⧉ คัดลอกสรุป</button></div></div>
  <div class="tablewrap"><table class="bsum-tb"><thead><tr><th>ลูกค้า</th><th>ญ</th><th>ล</th><th>รวม</th><th>กก.</th><th>สถานะ</th></tr></thead><tbody>${rows.map(r=>`<tr onclick="gotoBox('${esc(r.x.date)}','${esc(r.x.cid)}')"><td>${esc(r.name)}</td><td>${r.st?r.c.L:'—'}</td><td>${r.st?r.c.S:'—'}</td><td><b>${r.st?r.c.n:'—'}</b></td><td>${kg(r.x.kg)}</td><td>${stTag(r)}</td></tr>`).join('')}</tbody>
  <tfoot><tr><td>รวม ${rows.length} ราย</td><td>${T.L}</td><td>${T.S}</td><td><b>${T.n}</b></td><td>${kg(T.kg)}</td><td></td></tr></tfoot></table></div></div>`}
