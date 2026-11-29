@@ -9631,8 +9631,22 @@ function posReadyPlans() {
   plans.sort(function (a, b) { return b.plan.date.localeCompare(a.plan.date) || String(a.cust && a.cust.name || "").localeCompare(String(b.cust && b.cust.name || ""), "th"); });
   return { plans: plans, waitingBox: waitingBox };
 }
+/* หมวดกุ้ง/ปู: ใช้หมวดในตารางราคา (เหมือนหน้ารายงาน/POS) แล้วค่อยเดาจากชื่อ */
+function posIsCrabShrimp(name) {
+  name = String(name || "").trim();
+  var list = (typeof prices !== "undefined" && prices && prices.length) ? prices : (function () { try { return JSON.parse(localStorage.getItem("dp_v4") || "[]"); } catch (e) { return []; } })();
+  var p = null, i;
+  for (i = 0; i < list.length; i++) if (list[i] && list[i].name === name) { p = list[i]; break; }
+  if (!p) for (i = 0; i < list.length; i++) if (list[i] && list[i].code && name.indexOf(list[i].code) >= 0) { p = list[i]; break; }
+  if (p && p.category) return p.category === "กุ้ง" || p.category === "ปู";
+  return /กุ้ง|โก๋|ก้ามกราม|ปู|กั้ง/.test(name);
+}
+function posSeafoodOnlyBox(b) {
+  var its = (b.items || []).filter(function (it) { return it.name && (Number(it.qty) || 0) > 0; });
+  return its.length > 0 && its.every(function (it) { return posIsCrabShrimp(it.name); });
+}
 function posPlanSummary(p, c, billed, prices) {
-    var totals = {}, order = [], kg = 0, big = 0, small = 0;
+    var totals = {}, order = [], kg = 0, big = 0, small = 0, freeBig = 0, freeSmall = 0;
     (p.boxes || []).forEach(function (b) {
       var has = false;
       (b.items || []).forEach(function (it) {
@@ -9641,9 +9655,13 @@ function posPlanSummary(p, c, billed, prices) {
         if (!totals[key]) { totals[key] = { name: String(it.name).trim(), qty: 0 }; order.push(key); }
         totals[key].qty = posNum(totals[key].qty + q); kg = posNum(kg + q);
       });
-      if (has) { if (b.type === "ล") small++; else big++; }
+      if (has) {
+        if (b.type === "ล") small++; else big++;
+        /* กล่องที่มีแต่กุ้ง/ปู (ตามหมวดสินค้า) → ไม่ใส่ค่ากล่องในบิลอัตโนมัติ */
+        if (posSeafoodOnlyBox(b)) { if (b.type === "ล") freeSmall++; else freeBig++; }
+      }
     });
-    return { plan: p, cust: c, items: order.map(function (k) { return totals[k]; }), kg: kg, big: big, small: small,
+    return { plan: p, cust: c, items: order.map(function (k) { return totals[k]; }), kg: kg, big: big, small: small, freeBig: freeBig, freeSmall: freeSmall,
              bill: billed[p.id] || null, confirmed: !!p.confirmedAt, prices: prices || {} };
 }
 
@@ -9773,8 +9791,10 @@ function posLoadSummary(x, update) {
     if (op > 0) { r.price = op; r.total = it.qty * op; r.noPrice = false; }
     return r;
   });
-  if (x.big) items.push(posPriceItem(_posBoxCodes["ญ"], x.big));
-  if (x.small) items.push(posPriceItem(_posBoxCodes["ล"], x.small));
+  /* ค่ากล่อง: ไม่ใส่ให้สำหรับกล่องที่มีแต่กุ้ง/ปู (เจ้าของใส่เองถ้าจะคิด) */
+  var payBig = x.big - (x.freeBig || 0), paySmall = x.small - (x.freeSmall || 0);
+  if (payBig > 0) items.push(posPriceItem(_posBoxCodes["ญ"], payBig));
+  if (paySmall > 0) items.push(posPriceItem(_posBoxCodes["ล"], paySmall));
 
   /* ชื่อในบิล: ใช้ "ชื่อในบิล" ที่ POS จำไว้ ถ้ามี (บางลูกค้าชื่อบนบิลกับบนกล่องต่างกัน) */
   var c = x.cust, learned = c.billName ? "" : posLearnedBillName(c, x.plan.id);
@@ -9796,6 +9816,14 @@ function posLoadSummary(x, update) {
   if (update && x.bill) { _accumulated._replaceNo = x.bill.no; _accumulated._replaceUid = x.bill._uid || ""; invNo = x.bill.no; }
   else invNo = nextNoForDate(x.plan.date);
   var merged = buildMerged(_accumulated);
+  /* ค่าส่งแบบ "ต่อกล่องของลูกค้า" (ไม่รู้จักขนส่ง): ไม่นับกล่องกุ้ง/ปู เหมือนค่ากล่อง */
+  var freeN = (x.freeBig || 0) + (x.freeSmall || 0);
+  if (freeN && !merged.shipDetail && merged.shipPerBox > 0) {
+    merged.boxCount = Math.max(0, (x.big + x.small) - freeN);
+    merged.shipTotal = merged.shipPerBox * merged.boxCount;
+    if (!merged.boxCount) merged.shipPerBox = 0; /* กล่องกุ้ง/ปูล้วน → ไม่มีแถวค่าส่งอัตโนมัติ */
+    merged.grand = merged.grandItems + merged.shipTotal;
+  }
   currentBillData = merged;
   document.getElementById("pempty").style.display = "none";
   renderDoc(merged, document.getElementById("doc"));
@@ -9808,7 +9836,7 @@ function posLoadSummary(x, update) {
   if (merged.miss.length) { wb.style.display = "block"; wb.textContent = "⚠️ ยังไม่มีราคา: " + merged.miss.join(", ") + " - ใส่ราคาในบิลก่อนบันทึก"; }
   else wb.style.display = "none";
   var note = document.getElementById("pos-load-note");
-  if (note) { note.style.display = "block"; note.innerHTML = (update && x.bill ? "🔄 <b>อัปเดตบิล " + posEsc(x.bill.no) + "</b> (ยอดเดิม ฿" + fmtN(x.bill.grand) + ") ตามหน้ากล่องที่ยืนยันใหม่ — บันทึกแล้วจะแทนบิลเดิม เลขเดิม สถานะชำระเดิม" + ((x.plan.lastCustomerChanges || []).length ? "<br>🛒 " + x.plan.lastCustomerChanges.map(posEsc).join(" · ") : "") + "<br>" : "") + "📥 สร้างจากออเดอร์ POS: <b>" + posEsc(name) + "</b> · " + posEsc(posDmy(x.plan.date)) + " — ตรวจรายการ ราคา ค่าส่ง แล้วกด <b>💾 บันทึกบิล</b>" + ((x.plan.changesFromOrder || []).length ? "<br>✏️ รายการในบิล = ของในกล่องที่คนแพ็คยืนยัน (แก้จากออเดอร์): " + x.plan.changesFromOrder.map(posEsc).join(" · ") : ""); }
+  if (note) { note.style.display = "block"; note.innerHTML = (update && x.bill ? "🔄 <b>อัปเดตบิล " + posEsc(x.bill.no) + "</b> (ยอดเดิม ฿" + fmtN(x.bill.grand) + ") ตามหน้ากล่องที่ยืนยันใหม่ — บันทึกแล้วจะแทนบิลเดิม เลขเดิม สถานะชำระเดิม" + ((x.plan.lastCustomerChanges || []).length ? "<br>🛒 " + x.plan.lastCustomerChanges.map(posEsc).join(" · ") : "") + "<br>" : "") + "📥 สร้างจากออเดอร์ POS: <b>" + posEsc(name) + "</b> · " + posEsc(posDmy(x.plan.date)) + " — ตรวจรายการ ราคา ค่าส่ง แล้วกด <b>💾 บันทึกบิล</b>" + (freeN ? "<br>🦐 กล่องกุ้ง/ปู " + freeN + " ใบ ไม่ได้ใส่ค่ากล่อง/ค่าส่งให้ — ถ้าจะคิด เพิ่มแถว กล่อง ญ / กล่อง ล เอง" : "") + ((x.plan.changesFromOrder || []).length ? "<br>✏️ รายการในบิล = ของในกล่องที่คนแพ็คยืนยัน (แก้จากออเดอร์): " + x.plan.changesFromOrder.map(posEsc).join(" · ") : ""); }
   var pb = document.getElementById("pbox"); if (pb && pb.scrollIntoView) pb.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
