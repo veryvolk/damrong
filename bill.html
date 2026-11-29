@@ -1101,7 +1101,7 @@ button:hover{background:#f0f4ff}
   background:transparent;color:#1a2340;font-family:'Sarabun',sans-serif;
   text-align:right;box-sizing:border-box;;vertical-align:middle;line-height:1.4;vertical-align:middle}
 .cell-edit:focus{outline:none;border-color:#2255cc;background:#fff;box-shadow:0 0 0 2px #2255cc22}
-.cell-edit.name-edit{text-align:left;width:100%;line-height:1.9;padding-top:6px;padding-bottom:6px}
+.cell-edit.name-edit{text-align:left;width:100%;line-height:1.9;padding-top:6px;padding-bottom:6px;padding-right:34px}
 /* ซ่อน spinner ของ input[type=number] */
 .cell-edit[type=number]::-webkit-inner-spin-button,
 .cell-edit[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
@@ -1112,6 +1112,17 @@ button:hover{background:#f0f4ff}
 .edit-hint{font-size:11px;color:#6b7a9e;text-align:right;padding:4px 8px 0;
   display:flex;align-items:center;justify-content:flex-end;gap:4px}
 .ac-wrap{position:relative;width:100%}
+/* v137.6: ปุ่มกากบาท ล้างทั้งแถว -- มีคลาส edit-hint จึงไม่ติดไปในรูป/PDF ที่ส่งลูกค้า */
+.row-clear{position:absolute;right:1px;top:50%;transform:translateY(-50%);
+  width:28px;height:28px;padding:0;display:none;align-items:center;justify-content:center;
+  border:none;border-radius:50%;background:#f1f4fa;color:#97a3bd;font-size:15px;
+  line-height:1;cursor:pointer;font-family:'Sarabun',sans-serif;
+  -webkit-tap-highlight-color:transparent}
+.row-clear.on{display:flex}
+/* แถวที่ยังว่าง (ไม่มีปุ่ม) ใช้ความกว้างเต็ม -- ถ้าเบราว์เซอร์เก่าไม่รู้จัก :has() จะตกไปใช้ค่าเผื่อปุ่มตามปกติ */
+tr:not(:has(.row-clear.on)) .cell-edit.name-edit{padding-right:6px}
+.row-clear:active{background:#fdecec;color:#c0392b}
+@media(hover:hover){.row-clear:hover{background:#fdecec;color:#c0392b}}
 .rtbl td{position:relative;overflow:visible}
 .rtbl{overflow:visible}
 .cust-ac-wrap{position:relative;display:inline-block;width:100%}
@@ -2240,6 +2251,51 @@ function rerenderDocPreserving() {
     if(discInp){ discInp.value = _accumulated._disc; }
   }
   if(typeof recalcGrand === "function") recalcGrand();
+}
+
+/* ---- v137.6: ปุ่มกากบาท แตะครั้งเดียวล้างทั้งแถว (ชื่อ + จำนวน + ราคา) ---- */
+function rowHasData(tr){
+  var ins = tr.querySelectorAll("input.cell-edit");
+  for(var i=0;i<ins.length;i++){ if((ins[i].value||"").trim() !== "") return true; }
+  return false;
+}
+function updateRowClear(tr){
+  if(!tr) return;
+  var b = tr.querySelector(".row-clear");
+  if(!b) return;
+  if(rowHasData(tr)) b.classList.add("on"); else b.classList.remove("on");
+}
+function refreshAllRowClear(el){
+  var sc = el || document.getElementById("doc"); if(!sc) return;
+  sc.querySelectorAll("tbody tr").forEach(function(tr){ updateRowClear(tr); });
+}
+function clearBillRow(btn){
+  var tr = btn.closest("tr"); if(!tr) return;
+  var qtyEl = null;
+  tr.querySelectorAll("input.cell-edit").forEach(function(inp){
+    inp.value = "";
+    inp.style.borderColor = "";
+    if(inp.classList.contains("name-edit") && !inp.placeholder)
+      inp.placeholder = "เพิ่มรายการ... (พิมพ์เพื่อค้นหา)";
+    if(inp.getAttribute("data-field") === "qty") qtyEl = inp;
+  });
+  var dd = tr.querySelector(".ac-dropdown"); if(dd) dd.classList.remove("open");
+  if(qtyEl) recalcRow(qtyEl);                /* ยอดรวมแถว -> 0 แล้วคิดยอดรวมบิลใหม่ */
+  else if(typeof recalcGrand === "function") recalcGrand();
+  updateRowClear(tr);
+  /* กันแถวที่ลบไปแล้วกลับมาตอนกด "เพิ่มกล่อง" หรือ re-render */
+  if(typeof syncDocToAccumulated === "function") syncDocToAccumulated();
+}
+function makeRowClearBtn(){
+  var b = document.createElement("button");
+  b.type = "button";
+  b.className = "row-clear edit-hint";
+  b.textContent = "\u2715";
+  b.title = "ล้างทั้งแถว";
+  b.setAttribute("aria-label","ล้างทั้งแถว");
+  b.onmousedown = function(e){ e.preventDefault(); };   /* กันช่องชื่อ blur ก่อนกดติด */
+  b.onclick = function(e){ e.preventDefault(); e.stopPropagation(); clearBillRow(this); };
+  return b;
 }
 
 function addBillRow() {
@@ -3459,6 +3515,7 @@ function renderDoc(d, el) {
     nameInp.onkeydown=function(e){navigateAC(e,this,acDrop1);};
     nameInp.onblur=function(){setTimeout(function(){acDrop1.classList.remove("open");},180);};
     acWrap1.appendChild(nameInp);acWrap1.appendChild(acDrop1);
+    acWrap1.appendChild(makeRowClearBtn());
     t1.appendChild(acWrap1);
 
     /* col 2: จำนวน - editable */
@@ -3520,6 +3577,7 @@ function renderDoc(d, el) {
     ni.onkeydown=function(e){navigateAC(e,this,acDrop);};
     ni.onblur=function(){setTimeout(function(){acDrop.classList.remove("open");},180);};
     acWrap.appendChild(ni);acWrap.appendChild(acDrop);
+    acWrap.appendChild(makeRowClearBtn());
     td1.appendChild(acWrap);
     var td2=document.createElement("td");td2.className="c";
     var qwrap=document.createElement("div");
@@ -3549,6 +3607,12 @@ function renderDoc(d, el) {
     tbody.appendChild(tr);
   }
   tbl.appendChild(tbody);el.appendChild(tbl);
+  /* โชว์ปุ่มกากบาทเฉพาะแถวที่มีข้อมูล */
+  tbl.addEventListener("input", function(e){
+    var tr = (e.target && e.target.closest) ? e.target.closest("tr") : null;
+    if(tr) updateRowClear(tr);
+  });
+  refreshAllRowClear(el);
   /* ปุ่มเพิ่ม/ลบแถว -- ซ่อนตอนคัดลอกรูป (class add-row-btn) */
   var rowBtnWrap=document.createElement("div");
   rowBtnWrap.className="add-row-btn edit-hint";
