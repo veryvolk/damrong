@@ -9729,8 +9729,11 @@ function posInboxRender() {
     html += '<div style="margin-top:8px;background:#fdecea;border-radius:8px;padding:6px 12px"><b style="color:#C0392B;font-size:13px">🔄 ต้องอัปเดตบิล (หน้ากล่องเปลี่ยนหลังออกบิล) ' + needUpd.length + '</b>' + rows(needUpd, true) + '</div>';
     done = done.filter(function (x) { return needUpd.indexOf(x) < 0; });
   }
+  /* v137.8: ส่วนนี้โชว์เฉพาะบิลของวันนี้ — ย้อนหลังดูที่หน้า "ประวัติบิล"
+     (กรองหลัง needUpd แล้ว บิลเก่าที่ต้องอัปเดตจึงยังเตือนครบเหมือนเดิม) */
+  done = done.filter(function (x) { return x.plan && x.plan.date === todayISO(); });
   if (done.length) {
-    html += '<div style="margin-top:8px"><button class="b-sm" onclick="_posShowDone=!_posShowDone;posInboxRender()">' + (_posShowDone ? '▲ ซ่อน' : '▼ ดู') + 'ที่ออกบิลแล้ว (' + done.length + ')</button></div>';
+    html += '<div style="margin-top:8px"><button class="b-sm" onclick="_posShowDone=!_posShowDone;posInboxRender()">' + (_posShowDone ? '▲ ซ่อน' : '▼ ดู') + 'ที่ออกบิลแล้ววันนี้ (' + done.length + ')</button></div>';
     if (_posShowDone) html += rows(done, true);
   }
   box.innerHTML = html;
