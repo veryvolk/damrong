@@ -1193,7 +1193,7 @@ tr:not(:has(.row-clear.on)) .cell-edit.name-edit{padding-right:6px}
   </div>
   <div style="display:flex;align-items:center;gap:10px">
     <span style="color:#7affb8;font-size:12px">● พร้อมใช้งาน</span>
-    <span id="app-version" style="background:rgba(255,255,255,.15);color:#cfe0ff;font-size:11px;font-weight:700;padding:3px 9px;border-radius:11px;letter-spacing:.3px">v138 ☁️</span>
+    <span id="app-version" onclick="showDataStatus()" title="แตะเพื่อดูสถานะข้อมูลเครื่องนี้" style="background:rgba(255,255,255,.15);color:#cfe0ff;font-size:11px;font-weight:700;padding:3px 9px;border-radius:11px;letter-spacing:.3px;cursor:pointer;-webkit-tap-highlight-color:transparent">v138 ☁️</span>
   </div>
 </div>
 <div class="nav">
@@ -9499,6 +9499,43 @@ function updateBackupInfo() {
 setTimeout(checkBackupReminder, 1500);
   setTimeout(checkAutoBackup, 2500);
 /* -- END BACKUP SYSTEM -- */
+/* ══════════ v137.9: แตะเลขเวอร์ชัน = ดูสถานะข้อมูลเครื่องนี้ (อ่านอย่างเดียว) ══════════ */
+function _dsFnv(s){var h=2166136261;for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=(h*16777619)>>>0;}
+  return ("0000000"+h.toString(16)).slice(-8);}
+function _dsIds(a){var r=[];a.forEach(function(x){r.push(String((x&&(x._uid||x.uid||x.id||x.no))||""));});return r.sort();}
+function _dsArr(k){ try{ var v=JSON.parse(localStorage.getItem(k)||"[]"); return Array.isArray(v)?v:[]; }catch(e){ return null; } }
+function showDataStatus(){
+  var L=[], parts=[];
+  try{
+    var used=0,kk;
+    for(kk in localStorage){ if(localStorage.hasOwnProperty(kk)) used+=(kk+localStorage[kk]).length; }
+    var mb=used/1048576;
+    L.push("📊 สถานะข้อมูลเครื่องนี้");
+    L.push(/iPad|iPhone/.test(navigator.userAgent)?"เครื่อง: iPad/iPhone"
+      :(/Macintosh/.test(navigator.userAgent)?"เครื่อง: Mac":"เครื่อง: อื่นๆ"));
+    L.push("พื้นที่ใช้ไป "+mb.toFixed(2)+" MB จาก ~5 MB ("+Math.round(mb/5*100)+"%)"+(mb>4?"  ** ใกล้เต็มแล้ว **":""));
+    L.push("");
+    var h=_dsArr("dp_hist_v1");
+    if(h===null){ L.push("บิล: ** ข้อมูลเสีย อ่านไม่ได้ **"); }
+    else { var s=0; h.forEach(function(b){ s+=(b&&b.grand)||0; });
+      L.push("บิล "+h.length.toLocaleString()+" ใบ · ยอดรวม "+Math.round(s).toLocaleString()+" บาท");
+      parts.push("h"+_dsFnv(_dsIds(h).join("|"))); }
+    var pa=_dsArr("dp_pay_v1");
+    if(pa){ L.push("ใบรับเงิน "+pa.length.toLocaleString()+" ใบ"); parts.push("p"+_dsFnv(_dsIds(pa).join("|"))); }
+    var cu=_dsArr("dp_cust_v1");
+    if(cu){ L.push("ลูกค้า "+cu.length.toLocaleString()+" ราย"); parts.push("c"+_dsFnv(_dsIds(cu).join("|"))); }
+    try{ var pos=JSON.parse(localStorage.getItem("damrong_pos_local_v1")||"{}");
+      L.push("POS: ออเดอร์ "+((pos.orders||[]).length).toLocaleString()
+        +" · ลูกค้า "+((pos.customers||[]).length).toLocaleString());
+      parts.push("o"+_dsFnv(_dsIds(pos.orders||[]).join("|")));
+    }catch(e){}
+    L.push("");
+    L.push("รหัสเทียบเครื่อง: "+_dsFnv(parts.join(";")));
+    L.push("(Mac กับ iPad ได้รหัสเดียวกัน = ข้อมูลตรงกันทุกรายการ)");
+  }catch(e){ L.push("อ่านข้อมูลไม่สำเร็จ: "+(e&&e.message)); }
+  alert(L.join("\n"));
+}
+
 /* ══════════ v138 · ข้อมูลจากเครื่องอื่น (ซิงค์ผ่านระบบกลาง) ══════════ */
 var _remoteNoteT = null;
 function showRemoteNote(txt) {
