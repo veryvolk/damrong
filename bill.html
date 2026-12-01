@@ -5298,6 +5298,28 @@ function toggleCatDetail(row, cat) {
   panel.style.display = "block";
 }
 
+/* v137.10: นับกล่องที่ "ยืนยันหน้ากล่อง" แล้วใน POS ตามช่วงเดียวกับรายงาน
+   อ่าน boxLabels ตรงๆ ไม่ผ่าน posReadyPlans() ซึ่งมองย้อนหลังแค่ 14 วัน */
+function posBoxCount(df, mf) {
+  var db = (typeof posReadDb === "function") ? posReadDb() : null;
+  if (!db) return null;
+  var big = 0, small = 0, days = {};
+  (db.boxLabels || []).forEach(function (p) {
+    if (!p || !p.confirmedAt) return;            /* เอาเฉพาะที่กดยืนยันแล้ว */
+    var d = String(p.date || "");
+    if (df && d !== df) return;
+    if (mf && d.substring(0, 7) !== mf) return;
+    (p.boxes || []).forEach(function (b) {
+      var has = false;
+      (b.items || []).forEach(function (it) { if (it && it.name && (Number(it.qty) || 0) > 0) has = true; });
+      if (!has) return;                          /* กล่องเปล่าไม่นับ (กติกาเดียวกับหน้า POS) */
+      if (b.type === "ล") small++; else big++;
+    });
+    days[d] = 1;
+  });
+  return { big: big, small: small, days: Object.keys(days).length };
+}
+
 function exportInfographic() {
   var arr = loadHistory();
   var mf  = (document.getElementById("rep-month")||{value:""}).value;
@@ -5322,7 +5344,7 @@ function exportInfographic() {
 
   /* top customers */
   var cm={}; filtered.forEach(function(b){var k=b.cust||"ไม่ระบุ";if(!cm[k])cm[k]=0;cm[k]+=(b.grand||0);});
-  var topC=Object.keys(cm).map(function(k){return{n:k,v:cm[k]};}).sort(function(a,b){return b.v-a.v;}).slice(0,5);
+  var topC=Object.keys(cm).map(function(k){return{n:k,v:cm[k]};}).sort(function(a,b){return b.v-a.v;}).slice(0,7);
 
   /* top products */
   var pm={}; filtered.forEach(function(b){(b.items||[]).forEach(function(it){
@@ -5330,7 +5352,7 @@ function exportInfographic() {
     if(c==="กล่อง"||c==="ค่าส่ง")return;
     if(!pm[it.name])pm[it.name]=0; pm[it.name]+=(it.total||0);
   });});
-  var topP=Object.keys(pm).map(function(k){return{n:k,v:pm[k]};}).sort(function(a,b){return b.v-a.v;}).slice(0,5);
+  var topP=Object.keys(pm).map(function(k){return{n:k,v:pm[k]};}).sort(function(a,b){return b.v-a.v;}).slice(0,7);
 
   /* category */
   var catT={}; var catG=0;
@@ -5357,21 +5379,10 @@ function exportInfographic() {
   var card = document.createElement("div");
   card.style.cssText = "position:fixed;left:-9999px;top:0;width:540px;background:linear-gradient(135deg,#1a3a8f 0%,#2855b8 100%);padding:0;font-family:'Sarabun',sans-serif;border-radius:0";
 
-  var catBar = "";
-  catOrder.forEach(function(c){
-    var pct=catG>0?(catT[c]/catG*100):0;
-    catBar += "<div style='width:"+pct+"%;background:"+(colors[c]||'#999')+"'></div>";
-  });
-  var catLegend = "";
-  catOrder.forEach(function(c){
-    var pct=catG>0?(catT[c]/catG*100):0;
-    catLegend += "<span style='display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#fff;margin-right:12px'>"+
-      "<span style='width:9px;height:9px;border-radius:2px;background:"+(colors[c]||'#999')+"'></span>"+
-      (emoji[c]||"")+c+" "+pct.toFixed(0)+"%</span>";
-  });
+  var bc = posBoxCount(df, mf);
 
   var custRows="";
-  var medals=["🥇","🥈","🥉","4.","5."];
+  var medals=["🥇","🥈","🥉","4.","5.","6.","7."];
   topC.forEach(function(c,i){
     custRows += "<div style='display:flex;justify-content:space-between;padding:3px 0;font-size:13px;color:#1a2340'>"+
       "<span>"+medals[i]+" "+c.n+"</span><b>฿"+fmtN(c.v)+"</b></div>";
@@ -5409,11 +5420,13 @@ function exportInfographic() {
         "<div style='background:#f0f4ff;border-radius:12px;padding:14px;text-align:center'>"+
           "<div style='font-size:11px;color:#6b7a9e'>น้ำหนักรวม</div>"+
           "<div style='font-size:20px;font-weight:800;color:#1a3a8f'>"+fmtN(totalKg)+" <span style='font-size:13px'>โล</span></div></div>"+
+        "<div style='background:#f0f4ff;border-radius:12px;padding:14px;text-align:center'>"+
+          "<div style='font-size:11px;color:#6b7a9e'>กล่อง ญ</div>"+
+          "<div style='font-size:20px;font-weight:800;color:#1a3a8f'>"+(bc?bc.big:"—")+" <span style='font-size:13px'>กล่อง</span></div></div>"+
+        "<div style='background:#f0f4ff;border-radius:12px;padding:14px;text-align:center'>"+
+          "<div style='font-size:11px;color:#6b7a9e'>กล่อง ล</div>"+
+          "<div style='font-size:20px;font-weight:800;color:#1a3a8f'>"+(bc?bc.small:"—")+" <span style='font-size:13px'>กล่อง</span></div></div>"+
       "</div>"+
-      /* category */
-      "<div style='font-size:12px;font-weight:700;color:#1a3a8f;margin-bottom:6px'>📊 สัดส่วนตามหมวด</div>"+
-      "<div style='display:flex;height:18px;border-radius:5px;overflow:hidden;margin-bottom:8px'>"+catBar+"</div>"+
-      "<div style='margin-bottom:18px;line-height:2'>"+catLegend+"</div>"+
       /* two col */
       "<div style='display:grid;grid-template-columns:1fr 1fr;gap:16px'>"+
         "<div><div style='font-size:12px;font-weight:700;color:#1a3a8f;margin-bottom:4px'>🏆 ลูกค้าสูงสุด</div>"+custRows+"</div>"+
