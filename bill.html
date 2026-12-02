@@ -1313,6 +1313,12 @@ tr:not(:has(.row-clear.on)) .cell-edit.name-edit{padding-right:6px}
 
     <!-- debt by customer -->
     <div id="hist-debt-wrap" style="display:none">
+  <!-- v137.11: ช่องค้นหาของแท็บนี้ (iPad ไม่มี Cmd+F) -->
+  <div class="search-bar" id="debt-search-row" style="margin-bottom:10px">
+    <input id="d-search" placeholder="🔍 ค้นหาชื่อลูกค้า..." oninput="renderDebtView()"
+           autocomplete="off" autocorrect="off" spellcheck="false" style="flex:1;min-width:140px">
+    <button class="b-sm" onclick="document.getElementById('d-search').value='';renderDebtView()" title="ล้างคำค้น">✕</button>
+  </div>
   <div id="debt-summary-bar"></div>
   <div id="hist-debt-inner"></div>
 </div>
@@ -4029,6 +4035,8 @@ function setHistTab(tab) {
   document.getElementById("hist-table-wrap").style.display = isDebt?"none":"block";
   document.getElementById("hist-debt-wrap").style.display  = isDebt?"block":"none";
   document.getElementById("hist-search-row").style.display = isDebt?"none":"flex";
+  var dsr = document.getElementById("debt-search-row");
+  if (dsr) dsr.style.display = isDebt?"flex":"none";   /* v137.11 */
   if(isDebt) renderDebtView();
   else renderHistory();
 }
@@ -4655,6 +4663,17 @@ function renderDebtView() {
     wrap.innerHTML = "<div class='no-data' style='text-align:center;padding:40px;color:#8896bb'>"+
       "🎉 ไม่มียอดค้างชำระ</div>";
     return;
+  }
+
+  /* v137.11: กรองเฉพาะรายการที่แสดง — แถบสรุปด้านบนยังเป็นยอดรวมทั้งหมดเสมอ */
+  var dq = (document.getElementById("d-search")||{value:""}).value.trim().toLowerCase();
+  if (dq) {
+    unpaid = unpaid.filter(function(b){ return (b.cust||"").toLowerCase().indexOf(dq) >= 0; });
+    if (!unpaid.length) {
+      wrap.innerHTML = "<div class='no-data' style='text-align:center;padding:36px;color:#8896bb'>"+
+        "ไม่พบลูกค้าที่ค้างชำระ ชื่อตรงกับ \"" + posEsc(dq) + "\"</div>";
+      return;
+    }
   }
 
   /* group by customer */
