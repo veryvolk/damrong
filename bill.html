@@ -4748,6 +4748,14 @@ function renderDebtView() {
       ml.textContent = parts.length===2 ? "เดือน "+parts[1]+"/"+parts[0] : mo;
       div.appendChild(ml);
 
+      /* v137.12: เรียงวันที่ล่าสุดก่อนภายในเดือน
+         เดิมไม่ได้เรียงเลย จึงเรียงตามลำดับที่บิลถูกบันทึกลง dp_hist_v1
+         ซึ่งสลับได้เมื่อซิงค์จากหลายเครื่องหรือออกบิลย้อนวัน */
+      byMonth[mo].sort(function(x, y){
+        var dx = parseBillDate(x.date||"") || "", dy = parseBillDate(y.date||"") || "";
+        if (dx !== dy) return dy > dx ? 1 : -1;
+        return String(y.no||"").localeCompare(String(x.no||""));  /* วันเดียวกัน: เลขบิลมาก -> น้อย */
+      });
       byMonth[mo].forEach(function(b){
         var days = daysAgo(b.date);
         var rem  = getBillRemaining(b, allocMap);
