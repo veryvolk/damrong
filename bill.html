@@ -3897,7 +3897,7 @@ function saveBillToHistory(){
   var bill = {
     _uid: genUID(),
     no:invNo, date:billDate, dateDisp:billDateDisp,
-    billDisc: billDiscVal,
+    billDisc: billDiscVal, note: (function(){ /*BILL-NOTE*/ var t=document.querySelector("#doc .bill-note-input"); return t ? t.value.trim() : ((_accumulated && typeof _accumulated._note==="string") ? _accumulated._note.trim() : ""); })(),
     cust:    billCust,
     prov:    billProv,
     phone:   merged.phone,
@@ -10034,6 +10034,82 @@ setTimeout(posInboxRender, 300);
   var _clear = window.clearInv;
   window.clearInv = function () { var r = _clear.apply(this, arguments); var box = document.getElementById('pos-lastbill'); if (box) { box.style.display = 'none'; box.innerHTML = ''; } return r; };
   window.BILL_LASTBILL = { find: findBills, state: ST };
+})();
+</script>
+<style>/* BILL-NOTE v1 — หมายเหตุในบิล (ไม่มีคำว่าหมายเหตุ · ว่าง = ไม่แสดง) */
+.bill-note{margin:10px 8px 0}
+.bill-note-input{display:block;width:100%;text-align:left;box-sizing:border-box;min-height:38px;resize:vertical;font-family:'Sarabun',sans-serif;font-size:13.5px;line-height:1.5;color:#1a2340;padding:7px 10px;border:1.5px dashed #b9c8e0;border-radius:9px;background:#fbfcfe}
+.bill-note-input:focus{outline:none;border-style:solid;border-color:#2a5bd7;background:#fff}
+.bill-note-input::placeholder{color:#9aa8bb}
+.bill-note-show{display:none;white-space:pre-wrap;word-break:break-word;font-family:'Sarabun',sans-serif;font-size:13.5px;line-height:1.55;color:#1a2340;text-align:left}
+.bp-page .bill-note-show.has{display:block}
+@media print{.bill-note-input{display:none!important}.bill-note-show.has{display:block!important}.bill-note-show:not(.has){display:none!important}}
+</style>
+<script>/* BILL-NOTE v1 · 4 ธ.ค. 2026
+   ช่องหมายเหตุใต้ยอดรวม · ตอนทำบิลเป็นช่องพิมพ์ · รูปบิล/พิมพ์ = ข้อความเปล่า ๆ (ว่าง = ไม่มีอะไรเลย)
+   เก็บใน bill.note (saveBillToHistory — patch_bill_note.py แก้ 1 บรรทัด) · ห่อ renderDoc / billToDocShape / captureOpts */
+(function () {
+  if (typeof window.renderDoc !== 'function') return;
+  function histNote(ref) {
+    if (!ref || typeof loadHistory !== 'function') return '';
+    var h = loadHistory() || [];
+    for (var i = 0; i < h.length; i++) if (h[i] && (h[i]._uid === ref || (!h[i]._uid && h[i].no === ref))) return h[i].note || '';
+    return '';
+  }
+  function noteFor(d, el) {
+    if (d && typeof d.note === 'string') return d.note;
+    if (!el || el.id !== 'doc') return '';
+    var a = window._accumulated;
+    if (a) {
+      if (typeof a._note === 'string') return a._note;
+      if (a._replaceUid || a._replaceNo) { var n = histNote(a._replaceUid || a._replaceNo); a._note = n; return n; }
+      return '';
+    }
+    var mb = window._modalBill; /* พิมพ์ซ้ำจากประวัติ */
+    if (mb && typeof invNo !== 'undefined' && mb.no === invNo) return mb.note || '';
+    return '';
+  }
+  function sync(show, v) { show.textContent = v; show.classList.toggle('has', !!v.trim()); }
+  function grow(t) { t.style.height = 'auto'; t.style.height = Math.max(38, t.scrollHeight + 2) + 'px'; }
+  var _render = window.renderDoc;
+  window.renderDoc = function (d, el) {
+    var r = _render.apply(this, arguments);
+    try {
+      if (!el || el.querySelector('.bill-note')) return r;
+      var tot = el.querySelector('.r-total'); if (!tot) return r;
+      var v = noteFor(d, el) || '';
+      var wrap = document.createElement('div'); wrap.className = 'bill-note';
+      var ta = document.createElement('textarea'); ta.className = 'bill-note-input edit-hint'; ta.rows = 1;
+      ta.placeholder = '📝 เขียนหมายเหตุในบิล (ไม่ใส่ก็ได้ · ว่างไว้ = ไม่แสดงในบิล)'; ta.value = v;
+      var show = document.createElement('div'); show.className = 'bill-note-show'; sync(show, v);
+      ta.addEventListener('input', function () { sync(show, ta.value); if (el.id === 'doc' && window._accumulated) window._accumulated._note = ta.value; if (d) d.note = ta.value; grow(ta); });
+      wrap.appendChild(ta); wrap.appendChild(show);
+      tot.parentNode.insertBefore(wrap, tot.nextSibling);
+      setTimeout(function () { grow(ta); }, 0);
+    } catch (e) { if (window.console) console.warn('bill-note', e); }
+    return r;
+  };
+  if (typeof window.billToDocShape === 'function') {
+    var _shape = window.billToDocShape;
+    window.billToDocShape = function (bill) { var x = _shape.apply(this, arguments); if (x && bill) x.note = bill.note || ''; return x; };
+  }
+  if (typeof window.captureOpts === 'function') { /* รูปบิล (คัดลอก/บันทึก PNG): ซ่อนช่องพิมพ์ · มีข้อความ = แสดงข้อความ · ว่าง = ไม่มีอะไร */
+    var _cap = window.captureOpts;
+    window.captureOpts = function (id, opts, fixW) {
+      var o = _cap.apply(this, arguments), prev = o.onclone;
+      o.onclone = function (doc) {
+        if (prev) prev.apply(this, arguments);
+        doc.querySelectorAll('.bill-note').forEach(function (w) {
+          var s = w.querySelector('.bill-note-show');
+          if (!s || !s.textContent.trim()) { w.parentNode.removeChild(w); return; }
+          var t = w.querySelector('.bill-note-input'); if (t) t.parentNode.removeChild(t);
+          s.style.display = 'block';
+        });
+      };
+      return o;
+    };
+  }
+  window.BILL_NOTE = { noteFor: noteFor };
 })();
 </script>
 </body>
