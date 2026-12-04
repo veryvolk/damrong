@@ -9927,5 +9927,114 @@ setTimeout(posInboxRender, 300);
 
 </script>
 <div id="bulkprint"></div>
+<style>/* BILL-LASTBILL v1 — ตัวอย่างบิลล่าสุดของลูกค้า (ตอนสร้างบิลจากออเดอร์ POS) */
+.plb{margin-top:12px;border:1.5px solid #d9e3f1;border-radius:14px;background:#fff;overflow:hidden;font-size:13px}
+.plb-h{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 12px;background:#f3f7fc;border-bottom:1px solid #e1e9f4;font-weight:800;color:#1d3f86}
+.plb-h .sp{flex:1}
+.plb-nav{border:1px solid #cfdcee;background:#fff;color:#1d3f86;border-radius:8px;padding:2px 9px;font:700 13px inherit;font-family:inherit;cursor:pointer}
+.plb-nav:disabled{opacity:.35;cursor:default}
+.plb-b{padding:10px 12px}
+.plb-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.plb-top b{font-size:15px;color:#14243e}
+.plb-meta{color:#6a7a91;font-size:12.5px;margin-top:2px;line-height:1.5}
+.plb-tag{font-size:11.5px;font-weight:800;padding:1px 8px;border-radius:20px}
+.plb-tag.paid{background:#e3f5ea;color:#176c3e}.plb-tag.unpaid{background:#fde8e8;color:#a52a2a}
+.plb table{width:100%;border-collapse:collapse;margin-top:8px}
+.plb th{font-size:11.5px;color:#6a7a91;text-align:left;font-weight:700;padding:4px 4px;border-bottom:1.5px solid #e1e9f4}
+.plb td{padding:4px 4px;border-bottom:1px dashed #e6edf6;vertical-align:top}
+.plb .r{text-align:right;white-space:nowrap}
+.plb tr.fee td{color:#6a7a91}
+.plb .cmp{display:block;font-size:11px;font-weight:700}
+.plb .up{color:#b3261e}.plb .dn{color:#0f7a3c}
+.plb-sum{display:flex;justify-content:space-between;padding:3px 4px;color:#3a4a62}
+.plb-sum.g{font-size:15px;font-weight:800;color:#1d3f86;border-top:2px solid #1d3f86;margin-top:4px;padding-top:6px}
+.plb-f{padding:6px 12px 9px;color:#6a7a91;font-size:12px;display:flex;gap:10px;flex-wrap:wrap}
+.plb-f a{color:#2367c6;font-weight:700;cursor:pointer;text-decoration:none}
+@media print{.plb{display:none!important}}
+</style>
+<script>/* BILL-LASTBILL v1 · 4 ธ.ค. 2026
+   ตอนกด "สร้างบิล" จากออเดอร์ POS → แสดงบิลที่บันทึกไว้ล่าสุดของลูกค้าคนนั้น ใต้แถบ "📥 สร้างจากออเดอร์ POS"
+   อ่านอย่างเดียว (loadHistory) · ไม่แตะโค้ดเดิม: ห่อ posLoadSummary / clearInv */
+(function () {
+  if (typeof window.posLoadSummary !== 'function' || typeof window.clearInv !== 'function') return;
+  var K = function (t) { return (typeof posKey === 'function') ? posKey(t) : String(t || '').replace(/\s+/g, '').toLowerCase(); };
+  var E = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var N = function (x) { var v = Number(x); return isFinite(v) ? v : 0; };
+  var M = function (x) { return '฿' + (Math.round(N(x) * 100) / 100).toLocaleString('th-TH', { maximumFractionDigits: 2 }); };
+  var Q = function (x) { return (Math.round(N(x) * 100) / 100).toLocaleString('th-TH', { maximumFractionDigits: 2 }); };
+  var TM = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+  function iso(d) { return (typeof parseBillDate === 'function') ? parseBillDate(d) : String(d || ''); }
+  function thd(s) { var p = String(s || '').split('-'); return p.length === 3 ? (+p[2]) + ' ' + TM[+p[1] - 1] + ' ' + (+p[0] + 543) : String(s || ''); }
+  function ago(s) { var t = new Date(String(s) + 'T12:00:00'), n = new Date(); var d = Math.round((new Date(n.getFullYear(), n.getMonth(), n.getDate(), 12) - t) / 86400000); return d <= 0 ? 'วันนี้' : d === 1 ? 'เมื่อวาน' : d + ' วันก่อน'; }
+  var ST = { list: [], i: 0, cur: {} };
+
+  function findBills(x) {
+    var c = x.cust || {}, a = window._accumulated || {}, keys = {};
+    [a.cust, c.billName, c.name, (c.name || '') + ' ' + (c.province || ''), (a.cust || '') + ' ' + (a.prov || '')].forEach(function (s) { var k = K(s); if (k) keys[k] = 1; });
+    var skip = x.bill ? (x.bill._uid || x.bill.no) : '';
+    var h = (typeof loadHistory === 'function' ? loadHistory() : []) || [];
+    var out = h.map(function (b, i) { return { b: b, i: i }; }).filter(function (o) {
+      var b = o.b; if (!b || !Array.isArray(b.items)) return false;
+      if (skip && (b._uid === skip || (!b._uid && b.no === skip))) return false;
+      return keys[K(b.cust)] || keys[K((b.cust || '') + ' ' + (b.prov || ''))];
+    });
+    out.sort(function (p, q) { var a1 = iso(p.b.date), b1 = iso(q.b.date); return a1 < b1 ? 1 : a1 > b1 ? -1 : p.i - q.i; });
+    return out.map(function (o) { return o.b; });
+  }
+  /* key สินค้า: ผ่านตารางราคา (findEntry) → "หมึกลอก 00" กับ "ลอก 00" เป็นตัวเดียวกัน */
+  function PK(nm) { try { if (typeof findEntry === 'function') { var e = findEntry(String(nm || '') + ' 1'); if (e && e.code) return K(e.code); } } catch (x) {} return K(nm); }
+  function curPrices() { var m = {}; ((window._accumulated || {}).items || []).forEach(function (it) { if (it && it.name && N(it.price) > 0) { m[PK(it.name)] = N(it.price); m[K(it.name)] = N(it.price); } }); return m; }
+  function isFee(nm) { return /ค่าส่ง|ขนส่ง|กล่อง/.test(String(nm || '')); }
+
+  function render() {
+    var box = document.getElementById('pos-lastbill'); if (!box) return;
+    var L = ST.list; if (!L.length) { box.innerHTML = '<div class="plb-h">🧾 บิลล่าสุดของลูกค้านี้</div><div class="plb-f">ยังไม่เคยมีบิลของลูกค้าคนนี้ (ลูกค้าใหม่)</div>'; box.style.display = 'block'; return; }
+    var b = L[ST.i], d = iso(b.date), cur = ST.cur;
+    var paid = b.status === 'paid';
+    var rows = (b.items || []).map(function (it) {
+      var fee = isFee(it.name), tot = it.total != null ? N(it.total) : N(it.qty) * N(it.price), cp = cur[K(it.name)] != null ? cur[K(it.name)] : cur[PK(it.name)], cmp = '';
+      if (!fee && cp != null && N(it.price) > 0 && Math.abs(cp - N(it.price)) > 0.001) cmp = '<span class="cmp ' + (cp > N(it.price) ? 'up">บิลนี้ ' + M(cp) + ' ▲' : 'dn">บิลนี้ ' + M(cp) + ' ▼') + '</span>';
+      return '<tr' + (fee ? ' class="fee"' : '') + '><td>' + E(it.name) + '</td><td class="r">' + Q(it.qty) + '</td><td class="r">' + (N(it.price) ? M(it.price) : '–') + cmp + '</td><td class="r">' + M(tot) + '</td></tr>';
+    }).join('');
+    var feeItems = (b.items || []).filter(function (it) { return /ค่าส่ง|ขนส่ง/.test(it.name || ''); }).length;
+    var sums = '';
+    if (N(b.shipTotal) > 0) sums += '<div class="plb-sum"><span>🚚 ค่าส่ง' + (N(b.boxCount) ? ' (' + Q(b.boxCount) + ' กล่อง' + (N(b.shipPerBox) ? ' × ' + M(b.shipPerBox) : '') + ')' : '') + '</span><b>' + M(b.shipTotal) + '</b></div>';
+    else if (!feeItems) sums += '<div class="plb-sum"><span>🚚 ค่าส่ง</span><span>ไม่มี</span></div>';
+    if (N(b.billDisc)) sums += '<div class="plb-sum"><span>ส่วนลด</span><b>−' + M(b.billDisc) + '</b></div>';
+    sums += '<div class="plb-sum g"><span>ยอดรวม</span><span>' + M(b.grand) + '</span></div>';
+    box.innerHTML = '<div class="plb-h">🧾 บิล' + (ST.i ? 'ก่อนหน้า' : 'ล่าสุด') + 'ของลูกค้านี้ <span style="font-weight:600;color:#6a7a91">· ' + ago(d) + '</span><span class="sp"></span>' +
+      '<button class="plb-nav" type="button" data-plb="1"' + (ST.i >= L.length - 1 ? ' disabled' : '') + ' title="บิลเก่ากว่า">‹</button><span style="font-weight:600;color:#6a7a91;font-size:12px">' + (ST.i + 1) + '/' + L.length + '</span><button class="plb-nav" type="button" data-plb="-1"' + (ST.i <= 0 ? ' disabled' : '') + ' title="บิลใหม่กว่า">›</button></div>' +
+      '<div class="plb-b"><div class="plb-top"><b>' + E(b.cust) + (b.prov ? ' ' + E(b.prov) : '') + '</b><span class="plb-tag ' + (paid ? 'paid">จ่ายแล้ว' : 'unpaid">ค้างชำระ') + '</span></div>' +
+      '<div class="plb-meta">' + E(b.no || '') + ' · ' + thd(d) + (b.phone ? ' · 📞 ' + E(b.phone) : '') + (b.trans ? '<br>🚚 ' + E(b.trans) : '') + (b.box ? ' · 📦 ' + E(b.box) : '') + '</div>' +
+      '<table><thead><tr><th>รายการ</th><th class="r">กก.</th><th class="r">ราคา</th><th class="r">รวม</th></tr></thead><tbody>' + rows + '</tbody></table>' + sums + '</div>' +
+      '<div class="plb-f"><span>มีบิลทั้งหมด ' + L.length + ' ใบ</span>' + (typeof openBillDetail === 'function' ? '<a data-plbopen="' + E(b._uid || b.no) + '">เปิดบิลเต็ม ›</a>' : '') + '</div>';
+    box.style.display = 'block';
+  }
+  function ensureBox() {
+    var box = document.getElementById('pos-lastbill'); if (box) return box;
+    var note = document.getElementById('pos-load-note'); if (!note) return null;
+    box = document.createElement('div'); box.id = 'pos-lastbill'; box.className = 'plb'; box.style.display = 'none';
+    note.parentNode.insertBefore(box, note.nextSibling);
+    box.addEventListener('click', function (e) {
+      var t = e.target.closest('[data-plb],[data-plbopen]'); if (!t) return;
+      if (t.dataset.plb) { ST.i = Math.max(0, Math.min(ST.list.length - 1, ST.i + Number(t.dataset.plb))); render(); }
+      else if (t.dataset.plbopen) openBillDetail(t.dataset.plbopen);
+    });
+    return box;
+  }
+  var _load = window.posLoadSummary;
+  window.posLoadSummary = function (x, update) {
+    var r = _load.apply(this, arguments);
+    try {
+      var note = document.getElementById('pos-load-note'), box = ensureBox();
+      if (box && note && note.style.display !== 'none' && x && x.cust) { ST.list = findBills(x); ST.i = 0; ST.cur = curPrices(); render(); }
+    } catch (e) { if (window.console) console.warn('lastbill', e); }
+    return r;
+  };
+  var _clear = window.clearInv;
+  window.clearInv = function () { var r = _clear.apply(this, arguments); var box = document.getElementById('pos-lastbill'); if (box) { box.style.display = 'none'; box.innerHTML = ''; } return r; };
+  window.BILL_LASTBILL = { find: findBills, state: ST };
+})();
+</script>
 </body>
 </html>
