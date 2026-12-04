@@ -1010,9 +1010,10 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 <div class="toast hidden" id="toast"></div>
 
 <script>
-/* ══════════ หลังบ้านดำรงค์ · ราคาสินค้า (price) v1.5 · 4 ธ.ค. 2026 ══════════
+/* ══════════ หลังบ้านดำรงค์ · ราคาสินค้า (price) v1.6 · 4 ธ.ค. 2026 ══════════
    อ่านอย่างเดียว: damrong_pos_local_v1 (ลูกค้า/สินค้า/ออเดอร์/หน้ากล่อง) · dp_hist_v1 (บิล) · dp_v4 (ตารางราคา)
    เขียน: damrong_pos_local_v1 → orders[].items[].price เฉพาะออเดอร์ที่ยังไม่ออกบิล (ตอนกดแก้ราคา)
+         dp_v4 (ตารางราคาของระบบบิล) → price ของสินค้านั้น เมื่อแก้ราคาขาย · ประวัติเก็บใน dp_products_v1.tpHist
          dp_products_v1 (ฐานข้อมูลสินค้า: ชื่อ/หมวด/หมวดย่อย/ต้นทุน) · dp_prodcat_v1 (หมวด/หมวดย่อย)
          dp_pricemap_v1 = { alias: {skuKey(ชื่อที่พิมพ์): ชื่อหลัก | '__none'}, cat: {skuKey(ชื่อหลัก): หมวด} }
    - ราคาขายวันนี้ = ออเดอร์ใน POS ของวันที่เลือก (ทุกออเดอร์ รวมร่าง) · ถ้าออกบิลแล้วใช้ราคาในบิล
@@ -1303,7 +1304,7 @@ function renderToday() {
   var vis = rows.filter(function (r) { return (S.cat === 'all' || r.cat === S.cat) && (S.sub === '*' || r.sub === S.sub); });
   if (!rows.length) { $('tBody').innerHTML = '<div class="panel"><div class="empty">' + thDate(day, true) + ' ยังไม่มีออเดอร์ใน POS</div></div>'; return; }
   var editable = rows.some(function (r) { return !r.billed; });
-  $('tBody').innerHTML = (editable ? '<p class="hint" style="margin:0 0 10px">✎ แก้ราคาในช่องได้เฉพาะออเดอร์ที่ยังไม่ออกบิล → บันทึกลงออเดอร์ใน POS ทันที ตอนสร้างบิลจะใช้ราคานี้ (ออเดอร์ร่าง ต้องยืนยันใน POS ก่อน บิลถึงจะเห็น)</p>' : '') +
+  $('tBody').innerHTML = (editable ? '<p class="hint" style="margin:0 0 10px">✎ แก้ราคาในช่องได้เฉพาะออเดอร์ที่ยังไม่ออกบิล → บันทึกลงออเดอร์ใน POS ทันที (ตอนสร้างบิลจะใช้ราคานี้ · ออเดอร์ร่างต้องยืนยันใน POS ก่อน) และอัปเดตตารางราคาเป็นราคาล่าสุดที่แก้</p>' : '') +
     (S.view === 'cust' ? todayByCust(vis) : S.view === 'sup' ? todayBySup(vis) : todayByProd(vis));
 }
 function kpi(v, l) { return '<div class="kpi"><div class="kv">' + v + '</div><div class="kl">' + l + '</div></div>'; }
@@ -1397,12 +1398,32 @@ function savePrices(list) { /* list: [{oid, pid, price|null}] */
   if (locked) toast('🔒 ' + locked + ' รายการออกบิลไปแล้ว แก้ไม่ได้ — แก้ในระบบบิลแทน');
   return done;
 }
+/* ── อัปเดตตารางราคา (dp_v4) ของระบบบิล ตามราคาที่แก้ · เก็บประวัติไว้ในฐานข้อมูลสินค้า (record.tpHist) ── */
+function updateTablePrice(key, price, why) {
+  var arr = rd('dp_v4', null); if (!Array.isArray(arr) || !(price > 0)) return null;
+  var hit = [], from = null;
+  arr.forEach(function (p) { if (!p || !(p.code || p.name) || p.category === 'ค่าส่ง' || notProduct(p.code || p.name)) return; if (canonOf(clean(p.code || p.name)).key === key) hit.push(p); });
+  if (!hit.length) return null;
+  from = n(hit[0].price) || null;
+  var changed = hit.filter(function (p) { return r2(n(p.price)) !== price; });
+  if (!changed.length) return { from: from, to: price, same: true };
+  changed.forEach(function (p) { p.price = price; });
+  if (!wr('dp_v4', arr)) return null;
+  var recs = getRecs(), r = recs.find(function (x) { return x.key === key; }), now = new Date().toISOString();
+  if (!r) { var nm = (D.canonNames && D.canonNames.get(key)) || clean(hit[0].code || hit[0].name); r = { id: uid(), key: key, name: nm, orig: nm, costs: [], createdAt: now }; recs.push(r); }
+  r.tpHist = (r.tpHist || []).concat([{ at: now, from: from, to: price, why: why || '' }]).slice(-60); r.updatedAt = now; wr(K_PROD, recs);
+  return { from: from, to: price, codes: changed.map(function (p) { return p.code; }) };
+}
+function tpMsg(t) { return t && !t.same ? ' · ตารางราคา ' + (t.from != null ? money(t.from) + ' → ' : '') + money(t.to) : ''; }
 function parsePrice(v) { v = String(v == null ? '' : v).replace(/[฿,\s]/g, ''); if (v === '') return { ok: true, price: null }; var x = Number(v); return isFinite(x) && x > 0 && x < 100000 ? { ok: true, price: r2(x) } : { ok: false }; }
 function onPriceChange(e) {
   var t = e.target; if (!t.classList || !t.classList.contains('pe')) return;
   var p = parsePrice(t.value); if (!p.ok) { toast('ราคาไม่ถูกต้อง'); t.focus(); t.select(); return; }
   var done = savePrices([{ oid: t.dataset.oid, pid: t.dataset.pid, price: p.price }]);
-  if (done) { refresh(); toast(p.price == null ? 'ลบราคาแล้ว · บิลจะใช้ราคาตามตาราง' : '💾 ' + money(p.price) + ' บันทึกลง POS แล้ว · ตอนทำบิลจะใช้ราคานี้'); }
+  if (done) {
+    var tp = null; if (p.price != null) { var pr = D.prodById.get(t.dataset.pid); if (pr) tp = updateTablePrice(canonOf(pr.name).key, p.price, 'แก้ราคาขาย'); }
+    refresh(); toast(p.price == null ? 'ลบราคาแล้ว · บิลจะใช้ราคาตามตาราง' : '💾 ' + money(p.price) + ' ลง POS แล้ว' + tpMsg(tp));
+  }
 }
 function setAll(key, scope) {
   var rows = todayRows(S.day).filter(function (r) { return r.key === key && !r.billed && (scope === 'p' || ('s' + r.sup.id) === scope); }); if (!rows.length) return;
@@ -1410,7 +1431,8 @@ function setAll(key, scope) {
   var v = prompt('ตั้งราคา ' + rows[0].name + ' ให้ ' + rows.length + ' ลูกค้าที่ยังไม่ออกบิล\n' + rows.map(function (r) { return '• ' + r.cname + (r.posPrice != null ? ' (ตอนนี้ ' + money(r.posPrice) + ')' : ''); }).join('\n') + '\n\nราคาต่อกก.:', cur.length ? cur[0] : (tablePrice(key) || ''));
   if (v == null) return; var p = parsePrice(v); if (!p.ok || p.price == null) { toast('ราคาไม่ถูกต้อง'); return; }
   var done = savePrices(rows.map(function (r) { return { oid: r.oid, pid: r.pid, price: p.price }; }));
-  refresh(); toast('💾 ตั้ง ' + rows[0].name + ' ' + money(p.price) + ' ให้ ' + done + ' รายการแล้ว');
+  var tp = updateTablePrice(key, p.price, 'ตั้งราคาทุกคน');
+  refresh(); toast('💾 ตั้ง ' + rows[0].name + ' ' + money(p.price) + ' ให้ ' + done + ' รายการแล้ว' + tpMsg(tp));
 }
 function copyToday() {
   var rows = todayRows(S.day).filter(function (r) { return (S.cat === 'all' || r.cat === S.cat) && (S.sub === '*' || r.sub === S.sub); }); if (!rows.length) { toast('ไม่มีรายการ'); return; }
@@ -1561,13 +1583,15 @@ function dbDetail(x, sups) {
     : '<div class="empty">' + (x.pref.size ? 'ซัพประจำ: ' + Array.from(x.pref).map(function (sid) { return esc(supName(sid)); }).join(', ') + ' · ยังไม่มีประวัติสั่งแพ' : 'ยังไม่มีประวัติสั่งแพ / รับของ') + '</div>';
   var costs = x.rec && x.rec.costs ? x.rec.costs.slice().sort(function (a, b) { return b.from.localeCompare(a.from) || (b.at || '').localeCompare(a.at || ''); }) : [];
   var costHtml = costs.length ? '<table class="sub"><thead><tr><th>ตั้งแต่</th><th class="r">ต้นทุน</th><th class="r">เปลี่ยน</th></tr></thead><tbody>' + costs.slice(0, 10).map(function (c, i) { var p = costs[i + 1]; return '<tr><td>' + thDate(c.from) + (x.cost && c === x.cost ? ' <span class="tag ok">ใช้อยู่</span>' : c.from > todayISO() ? ' <span class="tag wait">เริ่มทีหลัง</span>' : '') + '</td><td class="r"><b>' + money(c.cost) + '</b></td><td class="r">' + (p ? '<span class="' + (c.cost > p.cost ? 'up">▲' : c.cost < p.cost ? 'down">▼' : 'muted">') + (c.cost !== p.cost ? num(Math.abs(c.cost - p.cost)) : 'เท่าเดิม') + '</span>' : '<span class="muted small">ครั้งแรก</span>') + '</td></tr>'; }).join('') + '</tbody></table>' : '';
+  var tph = x.rec && x.rec.tpHist ? x.rec.tpHist.slice().reverse() : [];
+  var tpHtml = tph.length ? '<table class="sub"><thead><tr><th>เมื่อ</th><th class="r">จาก</th><th class="r">เป็น</th></tr></thead><tbody>' + tph.slice(0, 10).map(function (h) { var d = new Date(h.at); return '<tr><td>' + d.toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + (h.why ? ' <span class="muted small">' + esc(h.why) + '</span>' : '') + '</td><td class="r muted">' + (h.from != null ? money(h.from) : '–') + '</td><td class="r"><b>' + money(h.to) + '</b>' + (h.from != null && h.to !== h.from ? ' <span class="' + (h.to > h.from ? 'up">▲' : 'down">▼') + num(Math.abs(h.to - h.from)) + '</span>' : '') + '</td></tr>'; }).join('') + '</tbody></table>' : '';
   var all = x.series.map(function (p) { return p.p; });
   var info = '<div class="chips" style="margin-bottom:10px">' +
     '<span class="chip">ตารางราคา ' + (x.tprice != null ? money(x.tprice) : '–') + '</span>' +
     (all.length ? '<span class="chip">ขายมา ' + x.series.length + ' วัน · ต่ำสุด ' + money(Math.min.apply(null, all)) + ' · สูงสุด ' + money(Math.max.apply(null, all)) + '</span>' : '') +
     (x.series.length ? '<span class="chip">ขายครั้งแรก ' + thDate(x.series[0].d) + '</span>' : '') + '</div>';
   return '<div class="dbh">✎ ข้อมูลสินค้า</div>' + editForm(x) + info + (s90.length >= 2 ? '<div class="dbh">📈 ราคาขาย 90 วัน' + (x.cost ? ' <span class="muted small">(เส้นประ = ต้นทุน)</span>' : '') + '</div>' + bigSpark(s90, x.rec) : '') +
-    '<div class="dbg"><div><div class="dbh">↕️ ราคาขายที่เปลี่ยน (ใหม่ → เก่า)</div>' + chHtml + (costHtml ? '<div class="dbh">💰 ประวัติต้นทุน</div>' + costHtml : '') + '</div><div><div class="dbh">🚚 Supplier</div>' + supHtml + '</div></div>' +
+    '<div class="dbg"><div><div class="dbh">↕️ ราคาขายที่เปลี่ยน (ใหม่ → เก่า)</div>' + chHtml + (costHtml ? '<div class="dbh">💰 ประวัติต้นทุน</div>' + costHtml : '') + (tpHtml ? '<div class="dbh">🏷️ ประวัติตารางราคา</div>' + tpHtml : '') + '</div><div><div class="dbh">🚚 Supplier</div>' + supHtml + '</div></div>' +
     '<div class="small" style="margin-top:8px"><a class="lnk" data-hprod="' + esc(x.key) + '">ดูราคาที่ลูกค้าแต่ละคนได้ ›</a></div>';
 }
 function bigSpark(pts, rec) {
