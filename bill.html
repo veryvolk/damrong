@@ -1649,6 +1649,27 @@ tr:not(:has(.row-clear.on)) .cell-edit.name-edit{padding-right:6px}
       💡 ค่าส่ง 0 = ไม่มีค่าส่ง · จำนวนกล่องดึงจากบิลอัตโนมัติ (เช่น "กล่อง ญ 2" = 2 กล่อง)
     </div>
   </div>
+
+  <!-- v137.13: รวมชื่อลูกค้าที่ซ้ำกัน -->
+  <div class="card">
+    <div class="card-title">🔗 รวมชื่อลูกค้าที่ซ้ำกัน</div>
+    <div style="font-size:12px;color:#6b7a9e;margin-bottom:12px;line-height:1.7">
+      ชื่อที่ดู<b>เหมือนกันทุกตัวอักษร</b>แต่ระบบมองเป็นคนละคน (เช่น มีเว้นวรรคติดท้าย หรือสระซ้อนกันสองตัว)
+      จะทำให้ยอดค้างของลูกค้าคนเดียวแยกเป็นสองก้อน<br>
+      กดรวมแล้ว <b>บิลและรายการรับเงินทั้งหมดจะเปลี่ยนไปใช้ชื่อเดียวกัน ไม่มีการลบบิลหรือยอดเงิน</b>
+      และจะดาวน์โหลดไฟล์สำรองไว้ก่อนเสมอ
+    </div>
+    <div id="dup-found" style="margin-bottom:12px"></div>
+    <div style="font-size:12px;font-weight:700;color:#1a3a8f;margin-bottom:6px">เลือกรวมเอง</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <select id="mg-from" style="min-width:190px;font-family:'Sarabun',sans-serif;font-size:13px;padding:6px 10px;border:1px solid #c5d3ef;border-radius:8px;background:#fff"></select>
+      <span style="font-weight:800;color:#6b7a9e">➜</span>
+      <select id="mg-to" style="min-width:190px;font-family:'Sarabun',sans-serif;font-size:13px;padding:6px 10px;border:1px solid #c5d3ef;border-radius:8px;background:#fff"></select>
+      <button class="b-blue" onclick="doMergeCust()">รวมเป็นชื่อเดียว</button>
+      <button class="b-sm" onclick="renderMergeTool()">🔄 ตรวจใหม่</button>
+    </div>
+    <div id="mg-msg" style="margin-top:10px;font-size:13px;line-height:1.6"></div>
+  </div>
 </div>
 
 <div class="pg" id="pg-tools">
@@ -2477,7 +2498,7 @@ function goPage(btn) {
   }
   if (name === "hist") { window._histLimit = 100; populateMonthFilter("h-month"); setHistTab(_histTab||"all"); }
   if (name === "rep")  { window._repLimit = 100; populateMonthFilter("rep-month"); setRepView(_repView||'day'); }
-  if (name === "cust") { renderCustTable(); }
+  if (name === "cust") { renderCustTable(); renderMergeTool(); }
   if (name === "sales") { renderSalesReport(); }
   if (name === "cost")   { initCostPage(); }
   if (name === "profit") { renderProfitSummary(); }
@@ -5676,6 +5697,150 @@ function grabCustTable() {
   });
   window._custs = arr;
 }
+/* ===== v137.13: รวมชื่อลูกค้าที่ซ้ำกัน =====
+   ชื่อไทยที่ดูเหมือนกันอาจเป็นคนละสตริง (เว้นวรรคท้าย / สระซ้อน / อักขระล่องหน)
+   ทำให้ยอดค้างของคนเดียวแยกเป็นสองก้อน */
+var _dupGroups = [];
+
+function custNameKey(s) {
+  s = String(s || "");
+  if (s.normalize) s = s.normalize("NFC");
+  s = s.replace(/[​-‍﻿­]/g, "");                  /* อักขระล่องหน */
+  s = s.replace(/([ัิ-ฺ็-๎])\1+/g, "$1");    /* สระ/วรรณยุกต์ซ้อน */
+  s = s.replace(/\s+/g, "");                                          /* เว้นวรรคทุกจุด */
+  return s.toLowerCase();
+}
+
+function custNameCounts() {
+  var m = {};
+  function bump(name, f) {
+    if (!name) return;
+    if (!m[name]) m[name] = { bills: 0, pays: 0 };
+    m[name][f]++;
+  }
+  loadHistory().forEach(function (b) { bump(b.cust, "bills"); });
+  loadPayments().forEach(function (p) { bump(p.cust, "pays"); });
+  loadCusts().forEach(function (c) { if (c && c.name && !m[c.name]) m[c.name] = { bills: 0, pays: 0 }; });
+  return m;
+}
+
+function findDupCustNames() {
+  var counts = custNameCounts(), g = {};
+  Object.keys(counts).forEach(function (nm) {
+    var k = custNameKey(nm);
+    if (!k) return;
+    (g[k] = g[k] || []).push(nm);
+  });
+  return Object.keys(g).filter(function (k) { return g[k].length > 1; }).map(function (k) { return g[k]; });
+}
+
+function dupDiffHint(group) {
+  var a = group[0], b = group[1];
+  if (a.trim() === b.trim()) return "ต่างกันที่เว้นวรรคหน้า/หลังชื่อ";
+  if (a.replace(/\s+/g, "") === b.replace(/\s+/g, "")) return "ต่างกันที่เว้นวรรคกลางชื่อ";
+  return "ต่างกันที่ตัวอักษรที่มองไม่เห็น (สระซ้อน/อักขระล่องหน)";
+}
+
+function renderMergeTool() {
+  var counts = custNameCounts();
+  var names = Object.keys(counts).sort(function (a, b) { return a.localeCompare(b, "th"); });
+  var fe = document.getElementById("mg-from"), te = document.getElementById("mg-to");
+  if (fe && te) {
+    var opts = names.map(function (nm) {
+      return "<option value=\"" + posEsc(nm) + "\">" + posEsc(nm) + " (" + counts[nm].bills + " บิล)</option>";
+    }).join("");
+    var pf = fe.value, pt = te.value;
+    fe.innerHTML = "<option value=''>— เลือกชื่อที่จะรวม —</option>" + opts;
+    te.innerHTML = "<option value=''>— ให้กลายเป็นชื่อนี้ —</option>" + opts;
+    if (pf) fe.value = pf;
+    if (pt) te.value = pt;
+  }
+  var box = document.getElementById("dup-found");
+  if (!box) return;
+  _dupGroups = findDupCustNames();
+  if (!_dupGroups.length) {
+    box.innerHTML = "<div style='font-size:13px;color:#0F6E56'>✓ ไม่พบชื่อที่สะกดเหมือนกัน</div>";
+    return;
+  }
+  var html = "";
+  _dupGroups.forEach(function (g, gi) {
+    html += "<div style='border:1.5px solid #F0A202;background:#FFF9EC;border-radius:8px;padding:10px 12px;margin-bottom:8px'>" +
+      "<div style='font-size:12px;font-weight:700;color:#854F0B;margin-bottom:6px'>⚠️ " + g.length +
+      " ชื่อนี้น่าจะเป็นลูกค้าคนเดียวกัน · " + posEsc(dupDiffHint(g)) + "</div>";
+    g.forEach(function (nm, ni) {
+      html += "<div style='display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:5px 0'>" +
+        "<span style='font-size:13px;font-weight:600'>\"" + posEsc(nm) + "\"</span>" +
+        "<span style='font-size:11px;color:#6b7a9e'>" + counts[nm].bills + " บิล · รับเงิน " + counts[nm].pays + " รายการ</span>" +
+        "<button class='b-sm' onclick='mergeGroupInto(" + gi + "," + ni + ")'>รวมทุกชื่อเป็นอันนี้</button></div>";
+    });
+    html += "</div>";
+  });
+  box.innerHTML = html;
+}
+
+function mergeGroupInto(gi, ni) {
+  var g = _dupGroups[gi];
+  if (!g) return;
+  var to = g[ni];
+  if (!to) return;
+  g.slice().forEach(function (nm) { if (nm !== to) doMergeCust(nm, to); });
+}
+
+function doMergeCust(from, to) {
+  var fe = document.getElementById("mg-from"), te = document.getElementById("mg-to");
+  from = from || (fe ? fe.value : "");
+  to   = to   || (te ? te.value : "");
+  var msg = document.getElementById("mg-msg");
+  function say(t, col) { if (msg) { msg.style.color = col || "#1a3a8f"; msg.innerHTML = t; } }
+  if (!from || !to) { say("เลือกชื่อให้ครบทั้งสองช่อง", "#A32D2D"); return; }
+  if (from === to)  { say("เป็นชื่อเดียวกันอยู่แล้ว", "#A32D2D"); return; }
+
+  var hist = loadHistory(), pays = loadPayments(), custs = loadCusts();
+  var nb = hist.filter(function (b) { return (b.cust || "") === from; }).length;
+  var np = pays.filter(function (p) { return (p.cust || "") === from; }).length;
+  var inReg = custs.some(function (x) { return x && x.name === from; });
+  if (!nb && !np && !inReg) { say("ไม่พบชื่อ \"" + posEsc(from) + "\" ในข้อมูล", "#A32D2D"); return; }
+
+  if (!confirm("รวมชื่อลูกค้า\n\nจาก : " + from + "\nเป็น : " + to +
+      "\n\nจะเปลี่ยนชื่อใน\n· บิล " + nb + " ใบ\n· รายการรับเงิน " + np + " รายการ" +
+      "\n\nไม่มีการลบบิลหรือยอดเงิน และจะดาวน์โหลดไฟล์สำรองไว้ก่อน\n\nยืนยันรวมเลยไหม?")) return;
+
+  try {
+    var bk = new Blob([JSON.stringify({ at: new Date().toISOString(), from: from, to: to,
+      dp_hist_v1: hist, dp_pay_v1: pays, dp_cust_v1: custs }, null, 1)], { type: "application/json" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(bk);
+    a.download = "backup-merge-" + new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-") + ".json";
+    a.click();
+  } catch (e) {}
+
+  hist.forEach(function (b) { if ((b.cust || "") === from) b.cust = to; });
+  pays.forEach(function (p) { if ((p.cust || "") === from) p.cust = to; });
+
+  /* ทะเบียนลูกค้า: เก็บรายการปลายทาง เติมช่องที่ยังว่างจากรายการต้นทาง */
+  var iF = -1, iT = -1;
+  custs.forEach(function (x, i) { if (!x) return; if (x.name === from) iF = i; if (x.name === to) iT = i; });
+  if (iF >= 0 && iT >= 0) {
+    ["prov", "phone", "addr", "taxId"].forEach(function (f) {
+      if (!custs[iT][f] && custs[iF][f]) custs[iT][f] = custs[iF][f];
+    });
+    if (!(Number(custs[iT].ship) > 0) && Number(custs[iF].ship) > 0) custs[iT].ship = custs[iF].ship;
+    custs.splice(iF, 1);
+  } else if (iF >= 0) {
+    custs[iF].name = to;
+  }
+
+  saveHistory(hist);
+  savePayments(pays);
+  safeSet(KCUST, JSON.stringify(custs));
+  window._custs = custs;
+
+  renderCustTable();
+  renderMergeTool();
+  say("✅ รวมเรียบร้อย — เปลี่ยนชื่อในบิล " + nb + " ใบ และรายการรับเงิน " + np +
+      " รายการ ให้เป็น \"" + posEsc(to) + "\"", "#0F6E56");
+}
+
 function renderCustTable() {
   var custs = loadCusts();
   window._custs = custs;
