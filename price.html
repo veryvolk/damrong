@@ -973,6 +973,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     </div>
     <div class="kpis" id="tKpis"></div>
     <div class="cats" id="tCats"></div>
+    <div id="tSubs"></div>
     <div id="tBody"></div>
   </section>
 
@@ -1009,7 +1010,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 <div class="toast hidden" id="toast"></div>
 
 <script>
-/* ══════════ หลังบ้านดำรงค์ · ราคาสินค้า (price) v1.4 · 4 ธ.ค. 2026 ══════════
+/* ══════════ หลังบ้านดำรงค์ · ราคาสินค้า (price) v1.5 · 4 ธ.ค. 2026 ══════════
    อ่านอย่างเดียว: damrong_pos_local_v1 (ลูกค้า/สินค้า/ออเดอร์/หน้ากล่อง) · dp_hist_v1 (บิล) · dp_v4 (ตารางราคา)
    เขียน: damrong_pos_local_v1 → orders[].items[].price เฉพาะออเดอร์ที่ยังไม่ออกบิล (ตอนกดแก้ราคา)
          dp_products_v1 (ฐานข้อมูลสินค้า: ชื่อ/หมวด/หมวดย่อย/ต้นทุน) · dp_prodcat_v1 (หมวด/หมวดย่อย)
@@ -1232,7 +1233,7 @@ function suggest(raw) {
 }
 
 /* ══════════ หน้า ราคาขายวันนี้ ══════════ */
-var S = { tab: 'today', day: todayISO(), view: 'prod', cat: 'all', open: {}, hMode: 'cust', hSel: { cust: '', prod: '' }, hCat: 'all', hOpen: {}, mFilter: 'todo' };
+var S = { tab: 'today', day: todayISO(), view: 'prod', cat: 'all', sub: '*', open: {}, hMode: 'cust', hSel: { cust: '', prod: '' }, hCat: 'all', hOpen: {}, mFilter: 'todo' };
 function todayRows(day) {
   var rows = [];
   D.orders.filter(function (o) { return o.date === day; }).forEach(function (o) {
@@ -1245,7 +1246,8 @@ function todayRows(day) {
       if (b) { price = b.price; how = 'bill'; }
       else if (n(it.price) > 0) { price = n(it.price); how = 'pos'; }
       else { var tp = tablePrice(c.key); if (tp != null) { price = tp; how = 'table'; } }
-      rows.push({ o: o, oid: o.id, pid: it.productId, cid: o.customerId, cname: custName(o.customerId), key: c.key, name: c.name, cat: catOf(c.key, c.name), qty: n(it.qty), price: price, how: how,
+      var cat = catOf(c.key, c.name);
+      rows.push({ o: o, oid: o.id, pid: it.productId, cid: o.customerId, cname: custName(o.customerId), key: c.key, name: c.name, cat: cat, sub: subOf(c.key, c.name, cat).sub, qty: n(it.qty), price: price, how: how,
         posPrice: n(it.price) > 0 ? n(it.price) : null, billNo: b ? b.no : (bills[0] && bills[0].no) || '', billed: !!bills.length, draft: !o.confirmed,
         prev: prevPrice(o.customerId, c.key, day), sup: supOf(it.productId, day) });
     });
@@ -1283,10 +1285,22 @@ function renderToday() {
   var noPrice = rows.filter(function (r) { return r.how === 'table' || r.price == null; }).length;
   $('tKpis').innerHTML = kpi(custs.size, 'ลูกค้า') + kpi(prods.size, 'รายการสินค้า') + kpi(num(kgs), 'กก. รวม') + kpi(money(amt), 'มูลค่าประมาณ' + (noPrice ? ' · ' + noPrice + ' แถวยังไม่ใส่ราคา' : ''));
   var cnt = {}; CATS.forEach(function (c) { cnt[c] = new Set(); }); rows.forEach(function (r) { cnt[r.cat].add(S.view === 'cust' ? r.cid : S.view === 'sup' ? r.sup.id + '|' + r.key : r.key); });
-  $('tCats').innerHTML = '<button class="cat' + (S.cat === 'all' ? ' on' : '') + '" data-cat="all">ทั้งหมด</button>' + CATS.map(function (c) {
+  if (S.cat !== 'all' && !cnt[S.cat]) S.cat = 'all';
+  $('tCats').innerHTML = '<button class="cat' + (S.cat === 'all' ? ' on' : '') + '" data-cat="all">ทั้งหมด</button>' + CATS.filter(function (c) { return cnt[c].size || S.cat === c; }).map(function (c) {
     return '<button class="cat' + (S.cat === c ? ' on' : '') + '" data-cat="' + esc(c) + '">' + CAT_ICON[c] + ' ' + esc(c) + '<span class="n">' + cnt[c].size + '</span></button>';
   }).join('');
-  var vis = rows.filter(function (r) { return S.cat === 'all' || r.cat === S.cat; });
+  /* หมวดย่อย: เฉพาะที่มีของสั่งวันนี้ */
+  var subsHtml = '';
+  if (S.cat !== 'all') {
+    var sc = new Map(), co = catObj(S.cat);
+    rows.filter(function (r) { return r.cat === S.cat; }).forEach(function (r) { if (!sc.has(r.sub)) sc.set(r.sub, new Set()); sc.get(r.sub).add(S.view === 'cust' ? r.cid : r.key); });
+    var order = (co ? co.subs : []).filter(function (x) { return sc.has(x); }); sc.forEach(function (v, k) { if (k && order.indexOf(k) < 0) order.push(k); });
+    if (S.sub !== '*' && !sc.has(S.sub)) S.sub = '*';
+    if (order.length) subsHtml = '<div class="subs"><button class="sc' + (S.sub === '*' ? ' on' : '') + '" data-tsub="*">ทุกหมวดย่อย</button>' + order.map(function (x) { return '<button class="sc' + (S.sub === x ? ' on' : '') + '" data-tsub="' + esc(x) + '">' + esc(x) + ' <span class="n">' + sc.get(x).size + '</span></button>'; }).join('') +
+      (sc.has('') ? '<button class="sc' + (S.sub === '' ? ' on' : '') + '" data-tsub="">ยังไม่ระบุ <span class="n">' + sc.get('').size + '</span></button>' : '') + '</div>';
+  } else S.sub = '*';
+  $('tSubs').innerHTML = subsHtml;
+  var vis = rows.filter(function (r) { return (S.cat === 'all' || r.cat === S.cat) && (S.sub === '*' || r.sub === S.sub); });
   if (!rows.length) { $('tBody').innerHTML = '<div class="panel"><div class="empty">' + thDate(day, true) + ' ยังไม่มีออเดอร์ใน POS</div></div>'; return; }
   var editable = rows.some(function (r) { return !r.billed; });
   $('tBody').innerHTML = (editable ? '<p class="hint" style="margin:0 0 10px">✎ แก้ราคาในช่องได้เฉพาะออเดอร์ที่ยังไม่ออกบิล → บันทึกลงออเดอร์ใน POS ทันที ตอนสร้างบิลจะใช้ราคานี้ (ออเดอร์ร่าง ต้องยืนยันใน POS ก่อน บิลถึงจะเห็น)</p>' : '') +
@@ -1315,16 +1329,18 @@ function statusTag(r) { return r.billed ? '<span class="tag ok">🔒 บิล '
 function prodTable(rows, scope, opt) {
   opt = opt || {};
   var by = new Map(); rows.forEach(function (r) { if (!by.has(r.key)) by.set(r.key, []); by.get(r.key).push(r); });
-  var keys = Array.from(by.keys()).sort(function (a, b) { var x = by.get(a)[0], y = by.get(b)[0]; return (opt.byCat ? CATS.indexOf(x.cat) - CATS.indexOf(y.cat) : 0) || x.name.localeCompare(y.name, 'th'); });
+  var keys = Array.from(by.keys()).sort(function (a, b) { var x = by.get(a)[0], y = by.get(b)[0]; return (opt.byCat ? CATS.indexOf(x.cat) - CATS.indexOf(y.cat) : 0) || subRank(x) - subRank(y) || x.name.localeCompare(y.name, 'th'); });
+  var hasSub = !opt.byCat && keys.some(function (k) { return by.get(k)[0].sub; }), lastSub = null;
   var cols = opt.cost ? 6 : 5;
   return '<div class="tw"><table class="pt"><thead><tr><th>สินค้า</th><th class="r">กก.</th><th class="r">ราคาขายวันนี้</th>' + (opt.cost ? '<th class="r hm">ทุน (รับของ)</th>' : '') + '<th class="r hm">ตารางราคา</th><th class="r">ลูกค้า</th></tr></thead><tbody>' +
     keys.map(function (k) {
       var a = by.get(k), ps = a.filter(function (r) { return r.price != null && r.how !== 'table'; }).map(function (r) { return r.price; });
       var mn = ps.length ? Math.min.apply(null, ps) : null, mx = ps.length ? Math.max.apply(null, ps) : null, tp = tablePrice(k), oid = scope + ':' + k, open = !!S.open[oid];
+      var sh = ''; if (hasSub && a[0].sub !== lastSub) { lastSub = a[0].sub; sh = '<tr class="subhead"><td colspan="' + cols + '">' + (lastSub ? esc(lastSub) : '<span class="muted">ยังไม่ระบุหมวดย่อย</span>') + ' <span class="muted">' + keys.filter(function (z) { return by.get(z)[0].sub === lastSub; }).length + '</span></td></tr>'; }
       var nEdit = a.filter(function (r) { return !r.billed; }).length;
       var rng = mn == null ? '<span class="tag wait">ยังไม่ใส่ราคา</span>' : '<b class="price">' + money(mn) + (mx !== mn ? ' – ' + money(mx).slice(1) : '') + '</b>';
       var cost = opt.cost ? recvCost(opt.sid, a[0].pid, a[0].name, S.day) : null;
-      var h = '<tr class="main' + (open ? ' open' : '') + '" data-open="' + esc(oid) + '"><td><span class="caret">›</span> ' + (opt.byCat ? CAT_ICON[a[0].cat] + ' ' : '') + '<b>' + esc(a[0].name) + '</b></td><td class="r">' + num(a.reduce(function (s, r) { return s + r.qty; }, 0)) + '</td><td class="r">' + rng + '</td>' +
+      var h = sh + '<tr class="main' + (open ? ' open' : '') + '" data-open="' + esc(oid) + '"><td><span class="caret">›</span> ' + (opt.byCat ? CAT_ICON[a[0].cat] + ' ' : '') + '<b>' + esc(a[0].name) + '</b>' + (opt.byCat && a[0].sub ? ' <span class="tag mu">' + esc(a[0].sub) + '</span>' : '') + '</td><td class="r">' + num(a.reduce(function (s, r) { return s + r.qty; }, 0)) + '</td><td class="r">' + rng + '</td>' +
         (opt.cost ? '<td class="r hm">' + (cost != null ? money(cost) + (mn != null && cost >= mn ? ' <span class="tag bad">ทุน ≥ ขาย</span>' : '') : '<span class="muted">–</span>') + '</td>' : '') +
         '<td class="r hm muted">' + (tp != null ? money(tp) : '–') + '</td><td class="r">' + new Set(a.map(function (r) { return r.cid; })).size + ' ราย</td></tr>';
       if (open) h += '<tr class="det"><td colspan="' + cols + '"><table class="sub"><thead><tr><th>ลูกค้า</th><th class="r">กก.</th><th class="r">ราคา</th><th class="r">ครั้งก่อนของลูกค้านี้</th><th class="hm">สถานะ</th></tr></thead><tbody>' +
@@ -1358,7 +1374,7 @@ function todayByCust(rows) {
   var by = new Map(); rows.forEach(function (r) { if (!by.has(r.cid)) by.set(r.cid, []); by.get(r.cid).push(r); });
   var ids = Array.from(by.keys()).sort(function (a, b) { return by.get(a)[0].cname.localeCompare(by.get(b)[0].cname, 'th'); });
   return '<div class="panel">' + ids.map(function (cid) {
-    var a = by.get(cid).slice().sort(function (x, y) { return CATS.indexOf(x.cat) - CATS.indexOf(y.cat) || x.name.localeCompare(y.name, 'th'); });
+    var a = by.get(cid).slice().sort(function (x, y) { return CATS.indexOf(x.cat) - CATS.indexOf(y.cat) || subRank(x) - subRank(y) || x.name.localeCompare(y.name, 'th'); });
     var tot = a.reduce(function (s, r) { return s + (r.price != null ? r.qty * r.price : 0); }, 0);
     return '<div class="cc"><div class="cc-h"><a class="lnk" data-hcust="' + esc(cid) + '"><b>' + esc(a[0].cname) + '</b></a>' + statusTag(a[0]) + '<span class="sp"></span><b>' + money(tot) + '</b></div><div class="cc-l">' +
       a.map(function (r) { return '<span>' + CAT_ICON[r.cat] + ' ' + esc(r.name) + ' <span class="muted">' + num(r.qty) + ' กก.</span></span><span class="r">' + priceCell(r) + '</span><span class="r small hm">' + (r.prev ? 'ก่อน ' + prevCell(r) : '<span class="tag blue">ครั้งแรก</span>') + '</span>'; }).join('') +
@@ -1397,11 +1413,11 @@ function setAll(key, scope) {
   refresh(); toast('💾 ตั้ง ' + rows[0].name + ' ' + money(p.price) + ' ให้ ' + done + ' รายการแล้ว');
 }
 function copyToday() {
-  var rows = todayRows(S.day).filter(function (r) { return S.cat === 'all' || r.cat === S.cat; }); if (!rows.length) { toast('ไม่มีรายการ'); return; }
+  var rows = todayRows(S.day).filter(function (r) { return (S.cat === 'all' || r.cat === S.cat) && (S.sub === '*' || r.sub === S.sub); }); if (!rows.length) { toast('ไม่มีรายการ'); return; }
   var by = new Map(); rows.forEach(function (r) { if (!by.has(r.key)) by.set(r.key, []); by.get(r.key).push(r); });
   var out = ['ราคาขาย ' + thDate(S.day, true)];
   CATS.forEach(function (cat) {
-    var ks = Array.from(by.keys()).filter(function (k) { return by.get(k)[0].cat === cat; }).sort(function (a, b) { return by.get(a)[0].name.localeCompare(by.get(b)[0].name, 'th'); }); if (!ks.length) return;
+    var ks = Array.from(by.keys()).filter(function (k) { return by.get(k)[0].cat === cat; }).sort(function (a, b) { return subRank(by.get(a)[0]) - subRank(by.get(b)[0]) || by.get(a)[0].name.localeCompare(by.get(b)[0].name, 'th'); }); if (!ks.length) return;
     out.push('', CAT_ICON[cat] + ' ' + cat);
     ks.forEach(function (k) {
       var ps = by.get(k).filter(function (r) { return r.price != null && r.how !== 'table'; }).map(function (r) { return r.price; });
@@ -1892,7 +1908,7 @@ function init() {
   $('tCopy').onclick = copyToday;
   document.querySelectorAll('.tab').forEach(function (b) { b.onclick = function () { S.tab = b.dataset.tab; showTab(); }; });
   document.body.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-cat],[data-v],[data-open],[data-hopen],[data-hcust],[data-hprod],[data-hcat],[data-m],[data-hclear],[data-f],[data-sug],[data-none],[data-setall],[data-dbcat],[data-dbopen],[data-dbsort],[data-dbsub],[data-dbmgr],[data-cmnew],[data-cmdel],[data-cmsubdel],[data-dbdel],[data-dbtrash],[data-dbrestore],[data-dbmerge],[data-dbsrc]'); if (!t) return;
+    var t = e.target.closest('[data-cat],[data-v],[data-open],[data-hopen],[data-hcust],[data-hprod],[data-hcat],[data-m],[data-hclear],[data-f],[data-sug],[data-none],[data-setall],[data-dbcat],[data-dbopen],[data-dbsort],[data-dbsub],[data-dbmgr],[data-cmnew],[data-cmdel],[data-cmsubdel],[data-dbdel],[data-dbtrash],[data-dbrestore],[data-dbmerge],[data-dbsrc],[data-tsub]'); if (!t) return;
     var ds = t.dataset;
     if (ds.dbdel) { e.preventDefault(); delProduct(ds.dbdel); }
     else if (ds.dbtrash) { DB.trash = ds.dbtrash === '1'; DB.mgr = false; renderDB(); }
@@ -1906,7 +1922,8 @@ function init() {
     else if (ds.dbopen) { DB.open[ds.dbopen] = !DB.open[ds.dbopen]; renderDB(); }
     else if (ds.dbsort) { DB.sort = ds.dbsort; document.querySelectorAll('#dbSort button').forEach(function (b) { b.classList.toggle('on', b.dataset.dbsort === DB.sort); }); renderDB(); }
     else if (ds.setall) { setAll(ds.setall, ds.scope); }
-    else if (ds.cat) { S.cat = ds.cat; renderToday(); }
+    else if (ds.tsub != null) { S.sub = ds.tsub; renderToday(); }
+    else if (ds.cat) { S.cat = ds.cat; S.sub = '*'; renderToday(); }
     else if (ds.v) { S.view = ds.v; render(); }
     else if (ds.hcust) { e.preventDefault(); goCust(ds.hcust); }
     else if (ds.hprod) { e.preventDefault(); goProd(ds.hprod); }
