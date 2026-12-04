@@ -120,6 +120,12 @@ table.sub{width:100%;border-collapse:collapse;font-size:14px}
 .cm-s{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}
 .cm-x{border:0;background:none;color:#a52a2a;cursor:pointer;font-size:12px;padding:0 0 0 2px}
 .cm-add{font:14px inherit;font-family:inherit;padding:5px 9px;border:1.5px dashed #9fbbe6;border-radius:9px;background:#fff;width:150px}
+.rm{border:0;background:none;cursor:pointer;font-size:14px;opacity:.35;padding:2px 4px;margin-right:2px;border-radius:6px}
+.rm:hover{opacity:1;background:#fde8e8}
+.pt tr.billonly td:first-child b{color:#6a5200}
+.btn.danger{color:#b3261e}
+.tbtn{border:0;background:#fff;color:#14243e;font:800 14px inherit;font-family:inherit;border-radius:8px;padding:4px 10px;margin-left:8px;cursor:pointer}
+#dbSrcN{opacity:.7}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#14243e;color:#fff;padding:11px 18px;border-radius:12px;font-weight:600;z-index:60;box-shadow:0 10px 30px rgba(0,0,0,.25);max-width:92vw}
 @media(max-width:760px){
   main{padding:10px}
@@ -950,7 +956,6 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   <button class="tab active" data-tab="today">📅 ราคาขายวันนี้</button>
   <button class="tab" data-tab="db">🗂️ ฐานข้อมูลสินค้า</button>
   <button class="tab" data-tab="hist">📚 ประวัติราคา</button>
-  <button class="tab" data-tab="map">🔗 จับคู่ชื่อ / หมวด<span class="cnt hidden" id="mapCnt"></span></button>
 </div>
 
 <main>
@@ -976,6 +981,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     <div class="bar">
       <input id="dbQ" class="dbq" placeholder="🔎 ค้นสินค้า เช่น เจาะ, กุ้งขาว" autocomplete="off">
       <button class="btn pri sm" id="dbAdd" type="button">+ เพิ่มสินค้า</button>
+      <div class="seg" id="dbSrc"><button type="button" data-dbsrc="all" class="on">ทั้งหมด</button><button type="button" data-dbsrc="table">ในฐานข้อมูล</button><button type="button" data-dbsrc="bill">ชื่อจากบิล <span id="dbSrcN"></span></button></div>
       <span class="sp"></span>
       <div class="seg" id="dbSort"><button type="button" data-dbsort="name" class="on">ชื่อ</button><button type="button" data-dbsort="sold">ขายเยอะ</button><button type="button" data-dbsort="change">ราคาเปลี่ยนล่าสุด</button></div>
     </div>
@@ -999,25 +1005,11 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     </div>
   </section>
 
-  <!-- ═══ จับคู่ชื่อ / หมวด ═══ -->
-  <section class="page" id="p-map">
-    <div class="panel">
-      <div class="ph"><h2>🔗 จับคู่ชื่อสินค้า และหมวด</h2></div>
-      <p class="hint">ชื่อสินค้าในบิลพิมพ์ไม่เหมือนกัน (เช่น “กล้วย L” กับ “หมึกกล้วย L”) ทำให้ประวัติราคาแยกกัน · ใส่ “รวมเป็น” เพื่อให้นับเป็นสินค้าเดียวกัน · ชื่อที่ตรงกับตารางราคาอยู่แล้วไม่ต้องทำอะไร · ที่นี่ไม่แก้บิลหรือ POS — แค่บอกหน้าราคาว่าชื่อไหนคือตัวเดียวกัน</p>
-      <div class="filters">
-        <div class="seg" id="mFilter"><button type="button" data-f="todo" class="on">ยังไม่ได้จับคู่</button><button type="button" data-f="done">จับคู่แล้ว</button><button type="button" data-f="all">ทั้งหมด</button></div>
-        <label class="grow">ค้นชื่อ<input id="mQ" placeholder="เช่น กล้วย, ลอก" autocomplete="off"></label>
-        <button class="btn pri sm" id="mAcceptAll" type="button">✓ ใช้คำแนะนำทั้งหมด</button>
-      </div>
-      <datalist id="canonList"></datalist>
-      <div id="mBody"></div>
-    </div>
-  </section>
 </main>
 <div class="toast hidden" id="toast"></div>
 
 <script>
-/* ══════════ หลังบ้านดำรงค์ · ราคาสินค้า (price) v1.3 · 4 ธ.ค. 2026 ══════════
+/* ══════════ หลังบ้านดำรงค์ · ราคาสินค้า (price) v1.4 · 4 ธ.ค. 2026 ══════════
    อ่านอย่างเดียว: damrong_pos_local_v1 (ลูกค้า/สินค้า/ออเดอร์/หน้ากล่อง) · dp_hist_v1 (บิล) · dp_v4 (ตารางราคา)
    เขียน: damrong_pos_local_v1 → orders[].items[].price เฉพาะออเดอร์ที่ยังไม่ออกบิล (ตอนกดแก้ราคา)
          dp_products_v1 (ฐานข้อมูลสินค้า: ชื่อ/หมวด/หมวดย่อย/ต้นทุน) · dp_prodcat_v1 (หมวด/หมวดย่อย)
@@ -1079,6 +1071,11 @@ function notProduct(name) { return /ค่าส่ง|ค่าขนส่ง|
 function rd(k, d) { try { var v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (e) { return d; } }
 function wr(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { alert('บันทึกไม่ได้: พื้นที่ในเครื่องเต็ม'); return false; } }
 function getMap() { var m = rd(K_MAP, {}); if (!m || typeof m !== 'object' || Array.isArray(m)) m = {}; m.alias = m.alias || {}; m.cat = m.cat || {}; return m; }
+function toastAct(t, label, fn) {
+  var el = $('toast'); el.innerHTML = esc(t) + ' <button type="button" class="tbtn">' + esc(label) + '</button>'; el.classList.remove('hidden');
+  el.querySelector('.tbtn').onclick = function () { el.classList.add('hidden'); fn(); };
+  clearTimeout(toast.t); toast.t = setTimeout(function () { el.classList.add('hidden'); }, 7000);
+}
 function toast(t) { var el = $('toast'); el.textContent = t; el.classList.remove('hidden'); clearTimeout(toast.t); toast.t = setTimeout(function () { el.classList.add('hidden'); }, 2600); }
 
 /* ══════════ ข้อมูล ══════════ */
@@ -1164,13 +1161,19 @@ function canonOf(raw) {
   for (var hop = 0; al && al !== NONE && hop < 4; hop++) { var nx = D.map.alias[skuKey(al)]; if (!nx || nx === NONE || skuKey(nx) === skuKey(al)) break; al = nx; } /* จับคู่ต่อกันเป็นทอด */
   var c;
   if (al) {
-    var ra = D.precByName.get(skuKey(al)); if (ra) return { key: ra.key, name: ra.name, alias: true };
+    var ra = D.precByName.get(skuKey(al)); if (ra) return follow({ key: ra.key, name: ra.name, alias: true });
     var e0 = D.priceByKey.get(skuKey(al)); var nm = e0 ? clean(e0.code || e0.name) : clean(al); c = { key: skuKey(nm), name: nm, alias: true };
   } else {
-    var r = D.precByName.get(k); if (r) return { key: r.key, name: r.name };
+    var r = D.precByName.get(k); if (r) return follow({ key: r.key, name: r.name });
     var e = D.priceByKey.get(k); c = e ? { key: skuKey(clean(e.code || e.name)), name: clean(e.code || e.name), exact: true } : { key: k, name: clean(raw) };
   }
-  var rr = D.precByKey.get(c.key); if (rr) c.name = rr.name;
+  return follow(c);
+}
+/* สินค้าที่ผสานแล้ว → ไปตัวปลายทาง (ตามต่อกันได้) · ชื่อที่แสดง = ชื่อในฐานข้อมูลสินค้า */
+function follow(c) {
+  var rr = D.precByKey.get(c.key), hop = 0;
+  while (rr && rr.mergedInto && rr.mergedInto !== c.key && hop++ < 6) { var t = D.precByKey.get(rr.mergedInto); c = { key: rr.mergedInto, name: t ? t.name : (rr.mergedName || rr.mergedInto), merged: true }; rr = t; }
+  if (rr && !rr.mergedInto) c.name = rr.name;
   return c;
 }
 /* หมวด: ฐานข้อมูลสินค้า → ที่เลือกในแท็บจับคู่ (เดิม) → ตารางราคา → เดาจากชื่อ */
@@ -1413,7 +1416,7 @@ function copyToday() {
 /* ══════════ หน้า ฐานข้อมูลสินค้า (ข้อมูลหลัก) ══════════
    รายการ = ตารางราคา (dp_v4) + สินค้าที่เพิ่มเองในหน้านี้ · แก้ชื่อ/หมวด/หมวดย่อย/ต้นทุน → dp_products_v1
    ราคาที่เปลี่ยน = ราคาขายจริงต่อวัน (ค่ากลางถ่วงด้วย กก.) · Supplier = สั่งแพใน POS + บิลซัพหน้ารับของ + ซัพประจำ */
-var DB = { cat: 'all', sub: '*', q: '', sort: 'name', open: {}, mgr: false };
+var DB = { cat: 'all', sub: '*', q: '', sort: 'name', open: {}, mgr: false, src: 'all', trash: false };
 function dayPrice(a) {
   var s = a.slice().sort(function (x, y) { return x.price - y.price; }), tot = s.reduce(function (t, l) { return t + (l.qty > 0 ? l.qty : 1); }, 0), acc = 0;
   for (var i = 0; i < s.length; i++) { acc += s[i].qty > 0 ? s[i].qty : 1; if (acc >= tot / 2) return s[i].price; }
@@ -1428,7 +1431,10 @@ function productDB() {
     var cn = canonOf(c); if (cn.key === NONE || seen.has(cn.key)) return;
     seen.set(cn.key, mk(cn.key, cn.name, p));
   });
-  D.recs.forEach(function (r) { if (!seen.has(r.key) && !r.hidden) seen.set(r.key, mk(r.key, r.name, D.priceByKey.get(r.key))); });
+  D.recs.forEach(function (r) { if (!seen.has(r.key) && !r.hidden && !r.mergedInto) seen.set(r.key, mk(r.key, r.name, D.priceByKey.get(r.key))); });
+  /* ชื่อที่พิมพ์ในบิล/POS แต่ไม่อยู่ในตารางราคา → แสดงด้วย เพื่อลบหรือผสาน */
+  D.byKey.forEach(function (a, key) { if (seen.has(key)) return; var r = D.precByKey.get(key); if (r && (r.hidden || r.mergedInto)) return; var x = mk(key, D.canonNames.get(key) || key, null); x.billOnly = !r; seen.set(key, x); });
+  seen.forEach(function (x, key) { var r = D.precByKey.get(key); if (r && r.hidden) seen.delete(key); });
   var t30 = addDays(todayISO(), -29), t7 = addDays(todayISO(), -6);
   seen.forEach(function (x) {
     var a = D.byKey.get(x.key) || [], byDay = new Map();
@@ -1454,13 +1460,16 @@ function catObj(name) { return D.cats.find(function (c) { return c.name === name
 function renderDB() {
   var all = productDB(), q = skuKey(DB.q);
   if (DB.cat !== 'all' && CATS.indexOf(DB.cat) < 0) DB.cat = 'all';
+  var nBill = all.filter(function (x) { return x.billOnly; }).length;
   var kg30 = all.filter(function (x) { return x.kg30 > 0; }).length, up = all.filter(function (x) { return x.ch7 > 0; }).length, dn = all.filter(function (x) { return x.ch7 < 0; }).length, nc = all.filter(function (x) { return x.cost; }).length;
-  $('dbKpis').innerHTML = kpi(all.length, 'สินค้า · ขายใน 30 วัน ' + kg30) + kpi(nc + '/' + all.length, 'ใส่ต้นทุนแล้ว') + kpi('<span class="up">▲ ' + up + '</span>', 'ราคาขึ้น (7 วัน)') + kpi('<span class="down">▼ ' + dn + '</span>', 'ราคาลง (7 วัน)');
-  var match = all.filter(function (x) { return !q || skuKey(x.name).indexOf(q) >= 0 || x.key.indexOf(q) >= 0 || skuKey(x.full).indexOf(q) >= 0 || skuKey(x.sub).indexOf(q) >= 0; });
+  $('dbKpis').innerHTML = kpi(all.length - nBill, 'สินค้า (ตารางราคา/เพิ่มเอง)' + (nBill ? ' + ชื่อจากบิล ' + nBill : '')) + kpi(nc + '/' + all.length, 'ใส่ต้นทุนแล้ว') + kpi('<span class="up">▲ ' + up + '</span>', 'ราคาขึ้น (7 วัน)') + kpi('<span class="down">▼ ' + dn + '</span>', 'ราคาลง (7 วัน)');
+  var match = all.filter(function (x) { return (DB.src === 'all' || (DB.src === 'bill') === !!x.billOnly) && (!q || skuKey(x.name).indexOf(q) >= 0 || x.key.indexOf(q) >= 0 || skuKey(x.full).indexOf(q) >= 0 || skuKey(x.sub).indexOf(q) >= 0); });
   var cnt = {}; CATS.forEach(function (c) { cnt[c] = 0; }); match.forEach(function (x) { cnt[x.cat]++; });
   $('dbCats').innerHTML = '<button class="cat' + (DB.cat === 'all' ? ' on' : '') + '" data-dbcat="all">ทั้งหมด<span class="n">' + match.length + '</span></button>' + CATS.map(function (c) {
     return '<button class="cat' + (DB.cat === c ? ' on' : '') + '" data-dbcat="' + esc(c) + '">' + CAT_ICON[c] + ' ' + esc(c) + '<span class="n">' + cnt[c] + '</span></button>';
-  }).join('') + '<button class="cat add" type="button" data-dbmgr="1">⚙️ จัดการหมวด</button>';
+  }).join('') + '<button class="cat add" type="button" data-dbmgr="1">⚙️ จัดการหมวด</button><button class="cat add" type="button" data-dbtrash="1">🗑 ที่ลบ/ผสานแล้ว ' + D.recs.filter(function (r) { return r.hidden || r.mergedInto; }).length + '</button>';
+  document.querySelectorAll('#dbSrc button').forEach(function (b) { b.classList.toggle('on', b.dataset.dbsrc === DB.src); });
+  $('dbSrcN').textContent = nBill;
   /* หมวดย่อย */
   var subsHtml = '';
   if (DB.cat !== 'all') {
@@ -1472,7 +1481,7 @@ function renderDB() {
       (sc[''] ? '<button class="sc' + (DB.sub === '' ? ' on' : '') + '" data-dbsub="">ยังไม่ระบุ <span class="n">' + sc[''] + '</span></button>' : '') + '</div>';
   }
   $('dbSubs').innerHTML = subsHtml;
-  $('dbMgr').innerHTML = DB.mgr ? catMgrHtml(all) : ''; $('dbMgr').classList.toggle('hidden', !DB.mgr);
+  $('dbMgr').innerHTML = (DB.mgr ? catMgrHtml(all) : '') + (DB.trash ? trashHtml() : ''); $('dbMgr').classList.toggle('hidden', !DB.mgr && !DB.trash);
   var sorter = {
     name: function (a, b) { return subRank(a) - subRank(b) || a.name.localeCompare(b.name, 'th'); },
     sold: function (a, b) { return b.kg30 - a.kg30 || a.name.localeCompare(b.name, 'th'); },
@@ -1498,7 +1507,8 @@ function dbRow(x) {
   var open = !!DB.open[x.key], sups = supList(x), names = sups.map(function (s) { return supName(s.sid); });
   if (!names.length) x.pref.forEach(function (sid) { names.push(supName(sid) + ' (ประจำ)'); });
   var diff = x.last && x.tprice != null ? r2(x.last.p - x.tprice) : 0, sell = x.last ? x.last.p : x.tprice;
-  var h = '<tr class="main' + (open ? ' open' : '') + '" data-dbopen="' + esc(x.key) + '"><td><span class="caret">›</span> <b>' + esc(x.name) + '</b>' +
+  var h = '<tr class="main' + (open ? ' open' : '') + (x.billOnly ? ' billonly' : '') + '" data-dbopen="' + esc(x.key) + '"><td><button class="rm" type="button" data-dbdel="' + esc(x.key) + '" title="ลบออกจากฐานข้อมูล" aria-label="ลบ ' + esc(x.name) + '">🗑</button><span class="caret">›</span> <b>' + esc(x.name) + '</b>' +
+    (x.billOnly ? ' <span class="tag wait">ชื่อจากบิล</span>' : '') +
     (x.sub ? ' <span class="tag ' + (x.subGuess ? 'mu' : 'blue') + '">' + esc(x.sub) + '</span>' : '') +
     (x.full && skuKey(x.full) !== x.key && skuKey(x.full) !== skuKey(x.name) ? '<div class="muted small">' + esc(x.full) + '</div>' : '') + (x.tprice != null ? '<div class="muted small sm-only">ตาราง ' + money(x.tprice) + '</div>' : '') + '</td>' +
     '<td class="r muted hm">' + (x.tprice != null ? money(x.tprice) : '–') + '</td>' +
@@ -1511,6 +1521,7 @@ function dbRow(x) {
   return h;
 }
 function editForm(x) {
+  if (x.billOnly && x.sug === undefined) { var sg = suggest(x.name), sk = sg ? canonOf(sg).key : ''; x.sug = sk && sk !== x.key ? { key: sk, name: srcName(sk) } : null; }
   var ci = D.cats.findIndex(function (c) { return c.name === x.cat; }), cur = x.cost;
   return '<form class="edf" data-edit="' + esc(x.key) + '" autocomplete="off">' +
     '<label class="w2">ชื่อสินค้า<input name="name" value="' + esc(x.name) + '" required></label>' +
@@ -1518,7 +1529,9 @@ function editForm(x) {
     '<label>หมวดย่อย<input name="sub" list="subs-' + ci + '" value="' + esc(x.subGuess ? '' : x.sub) + '" placeholder="' + esc(x.subGuess ? x.sub + ' (เดา)' : 'เช่น หมึกกล้วย') + '"></label>' +
     '<label>ต้นทุน ฿/กก.<input name="cost" inputmode="decimal" value="' + (cur ? cur.cost : '') + '" placeholder="' + (x.recvCost ? 'รับของ ' + x.recvCost.cost : 'ไม่ใส่ก็ได้') + '"></label>' +
     '<label>ใช้ต้นทุนนี้ตั้งแต่<input name="from" type="date" value="' + todayISO() + '"></label>' +
-    '<div class="edf-a"><button class="btn pri sm" type="submit">💾 บันทึก</button>' + (x.rec && x.rec.name !== x.rec.orig && x.rec.orig ? '<span class="muted small">ชื่อเดิม: ' + esc(x.rec.orig) + '</span>' : '') + '</div></form>';
+    '<div class="edf-a"><button class="btn pri sm" type="submit">💾 บันทึก</button><button class="btn ghost sm danger" type="button" data-dbdel="' + esc(x.key) + '">🗑 ลบออกจากฐานข้อมูล</button>' +
+    (x.billOnly && x.sug ? '<button class="sug" type="button" data-dbmerge="' + esc(x.sug.key) + '" data-src="' + esc(x.key) + '">🔗 น่าจะเป็น “' + esc(x.sug.name) + '” → ผสาน</button>' : '') +
+    (x.billOnly ? '<span class="muted small">ชื่อนี้พิมพ์ในบิล/POS แต่ไม่มีในตารางราคา · พิมพ์ชื่อให้ตรงกับสินค้าที่มีอยู่ แล้วกดบันทึก = ผสาน</span>' : '') + (x.rec && x.rec.name !== x.rec.orig && x.rec.orig ? '<span class="muted small">ชื่อเดิม: ' + esc(x.rec.orig) + '</span>' : '') + '</div></form>';
 }
 function dbDetail(x, sups) {
   var t90 = addDays(todayISO(), -89), s90 = x.series.filter(function (p) { return p.d >= t90; });
@@ -1571,6 +1584,52 @@ function upsertRec(key, patch) {
   Object.keys(patch).forEach(function (k) { if (k === 'cost') { r.costs = (r.costs || []).filter(function (c) { return c.from !== patch.cost.from; }); r.costs.push({ from: patch.cost.from, cost: patch.cost.cost, at: now }); } else r[k] = patch[k]; });
   r.updatedAt = now; return wr(K_PROD, a);
 }
+function srcName(key) { var x = (D.pdb || []).find(function (y) { return y.key === key; }); return x ? x.name : (D.precByKey.get(key) || {}).name || D.canonNames.get(key) || key; }
+/* ชื่อนี้เป็นสินค้าอื่นที่มีอยู่แล้วไหม → key ของสินค้านั้น */
+function existingKey(key, name) {
+  var c = canonOf(name); if (c.key === NONE || c.key === key) return '';
+  var r = D.precByKey.get(c.key);
+  return (D.byKey.has(c.key) || D.priceByKey.has(c.key) || (r && !r.mergedInto)) ? c.key : '';
+}
+function delProduct(key) {
+  var nm = srcName(key); if (!upsertRec(key, { hidden: true, hiddenAt: new Date().toISOString() })) return;
+  refresh(); toastAct('🗑 ลบ “' + nm + '” ออกจากฐานข้อมูลแล้ว · ประวัติเก่ายังอยู่', 'เลิกทำ', function () { restoreProduct(key, true); });
+}
+function restoreProduct(key, quiet) {
+  var a = getRecs(), r = a.find(function (x) { return x.key === key; }); if (!r) return;
+  r.hidden = false; delete r.hiddenAt; delete r.mergedInto; delete r.mergedName; delete r.mergedAt; r.updatedAt = new Date().toISOString();
+  if (wr(K_PROD, a)) { refresh(); toast(quiet ? 'เลิกทำแล้ว' : '↩️ กู้คืน “' + r.name + '” แล้ว'); }
+}
+function mergeInto(srcKey, tgtKey) {
+  load(); productDB();
+  var a = getRecs(), now = new Date().toISOString(), sName = srcName(srcKey), tName = srcName(tgtKey);
+  var src = a.find(function (x) { return x.key === srcKey; }), tgt = a.find(function (x) { return x.key === tgtKey; });
+  var sx = D.pdb.find(function (y) { return y.key === srcKey; }), tx = D.pdb.find(function (y) { return y.key === tgtKey; });
+  if (!src) { src = { id: uid(), key: srcKey, name: sName, orig: sName, costs: [], createdAt: now }; a.push(src); }
+  /* ปลายทางยังไม่มีข้อมูล → เอาของต้นทางมาเติม */
+  var fill = {}; if (src.costs && src.costs.length) fill.costs = src.costs; if (src.sub) { fill.sub = src.sub; fill.cat = src.cat; } else if (src.cat) fill.cat = src.cat;
+  if (!tgt && Object.keys(fill).length) { tgt = { id: uid(), key: tgtKey, name: tName, orig: tName, cat: tx ? tx.cat : fill.cat, costs: [], createdAt: now }; a.push(tgt); }
+  if (tgt) { if ((!tgt.costs || !tgt.costs.length) && fill.costs) tgt.costs = fill.costs.slice(); if (!tgt.sub && fill.sub && (!tgt.cat || tgt.cat === fill.cat)) { tgt.sub = fill.sub; tgt.cat = fill.cat; } if (tgt.hidden) tgt.hidden = false; tgt.updatedAt = now; }
+  src.mergedInto = tgtKey; src.mergedName = tName; src.mergedAt = now; src.hidden = false; src.updatedAt = now;
+  a.forEach(function (r) { if (r.mergedInto === srcKey && r !== src) { r.mergedInto = tgtKey; r.mergedName = tName; r.updatedAt = now; } });
+  if (!wr(K_PROD, a)) return false;
+  DB.open = {}; DB.open[tgtKey] = true; refresh();
+  toastAct('🔗 ผสาน “' + sName + '” เข้ากับ “' + tName + '” แล้ว', 'เลิกทำ', function () { restoreProduct(srcKey, true); });
+  return true;
+}
+function askMerge(srcKey, tgtKey) {
+  var sx = (D.pdb || []).find(function (y) { return y.key === srcKey; }), tx = (D.pdb || []).find(function (y) { return y.key === tgtKey; });
+  var sDays = sx ? sx.series.length : 0, tDays = tx ? tx.series.length : 0;
+  return confirm('มีสินค้า “' + srcName(tgtKey) + '” อยู่แล้ว\n\nผสาน “' + srcName(srcKey) + '” เข้าด้วยกันเลยไหม?\n\n• ประวัติขาย ' + sDays + ' วันของ “' + srcName(srcKey) + '” จะรวมเข้ากับ “' + srcName(tgtKey) + '” (' + tDays + ' วัน)\n• “' + srcName(srcKey) + '” จะหายจากรายการ (แยกคืนได้ที่ 🗑 ที่ลบ/ผสานแล้ว)\n• บิลเก่าไม่เปลี่ยน');
+}
+function trashHtml() {
+  var del = D.recs.filter(function (r) { return r.hidden && !r.mergedInto; }), mer = D.recs.filter(function (r) { return r.mergedInto; });
+  if (!del.length && !mer.length) return '<div class="panel"><div class="ph"><h2>🗑 ที่ลบ / ผสานแล้ว</h2><button class="btn ghost sm" type="button" data-dbtrash="0">ปิด</button></div><div class="empty">ยังไม่มี</div></div>';
+  var row = function (r, txt, btn) { return '<tr><td><b>' + esc(r.name) + '</b><div class="muted small">' + txt + '</div></td><td class="r"><button class="btn ghost sm" type="button" data-dbrestore="' + esc(r.key) + '">' + btn + '</button></td></tr>'; };
+  return '<div class="panel"><div class="ph"><h2>🗑 ที่ลบ / ผสานแล้ว</h2><button class="btn ghost sm" type="button" data-dbtrash="0">ปิด</button></div><p class="hint">ประวัติขายของสินค้าพวกนี้ยังอยู่ครบ (ดูได้ที่แท็บประวัติราคา) · กดกู้คืน/แยกออก เพื่อให้กลับมาในฐานข้อมูล</p><div class="tw"><table class="pt"><tbody>' +
+    del.sort(function (a, b) { return (b.hiddenAt || '').localeCompare(a.hiddenAt || ''); }).map(function (r) { return row(r, 'ลบเมื่อ ' + (r.hiddenAt ? thDate(r.hiddenAt.slice(0, 10)) : ''), '↩️ กู้คืน'); }).join('') +
+    mer.sort(function (a, b) { return (b.mergedAt || '').localeCompare(a.mergedAt || ''); }).map(function (r) { return row(r, '🔗 ผสานเข้า “' + esc(srcName(r.mergedInto)) + '”' + (r.mergedAt ? ' · ' + thDate(r.mergedAt.slice(0, 10)) : ''), '↩️ แยกออก'); }).join('') + '</tbody></table></div></div>';
+}
 function nameTaken(key, name) {
   var k = skuKey(name); if (!k || k === key) return false;
   var r = D.precByName.get(k); if (r && r.key !== key) return true;
@@ -1589,7 +1648,7 @@ function onEditSubmit(e) {
   var key = f.dataset.edit, x = D.pdb.find(function (y) { return y.key === key; }); if (!x) return;
   var name = clean(f.name.value), cat = f.cat.value, sub = clean(f.sub.value), cv = String(f.cost.value).replace(/[฿,\s]/g, ''), from = f.from.value || todayISO();
   if (!name) { toast('ใส่ชื่อสินค้า'); return; }
-  if (name !== x.name && nameTaken(key, name)) { toast('มีสินค้าชื่อ “' + name + '” แล้ว — ถ้าเป็นตัวเดียวกัน ใช้แท็บจับคู่ชื่อแทน'); return; }
+  if (name !== x.name) { var ek = existingKey(key, name); if (ek) { if (askMerge(key, ek)) mergeInto(key, ek); return; } }
   if (cat === '__new') { cat = newCatPrompt(); if (!cat) return; load(); }
   var patch = {}, msg = [];
   if (name !== x.name) { patch.name = name; msg.push('ชื่อ'); }
@@ -1787,7 +1846,7 @@ function renderMap() {
       : '<div class="empty">' + (f === 'todo' ? '✓ ทุกชื่อจับคู่แล้ว' : 'ไม่พบ') + '</div>');
   updateCnt(nTodo);
 }
-function updateCnt(nTodo) { var el = $('mapCnt'); el.textContent = nTodo; el.classList.toggle('hidden', !nTodo); }
+function updateCnt(nTodo) { var el = $('mapCnt'); if (!el) return; el.textContent = nTodo; el.classList.toggle('hidden', !nTodo); }
 function setAlias(rawKey, val) {
   var m = getMap(); val = clean(val);
   if (val && val !== NONE && skuKey(val) === rawKey) val = '';
@@ -1818,7 +1877,7 @@ function render() {
   if (S.tab === 'today') renderToday();
   if (S.tab === 'hist') renderHist();
   if (S.tab === 'db') renderDB();
-  if (S.tab === 'map') renderMap(); else updateCnt(todoCount());
+  if (S.tab === 'map') renderMap();
   document.querySelectorAll('#tView button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === S.view); });
 }
 function refresh() { D = null; render(); }
@@ -1833,10 +1892,15 @@ function init() {
   $('tCopy').onclick = copyToday;
   document.querySelectorAll('.tab').forEach(function (b) { b.onclick = function () { S.tab = b.dataset.tab; showTab(); }; });
   document.body.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-cat],[data-v],[data-open],[data-hopen],[data-hcust],[data-hprod],[data-hcat],[data-m],[data-hclear],[data-f],[data-sug],[data-none],[data-setall],[data-dbcat],[data-dbopen],[data-dbsort],[data-dbsub],[data-dbmgr],[data-cmnew],[data-cmdel],[data-cmsubdel]'); if (!t) return;
+    var t = e.target.closest('[data-cat],[data-v],[data-open],[data-hopen],[data-hcust],[data-hprod],[data-hcat],[data-m],[data-hclear],[data-f],[data-sug],[data-none],[data-setall],[data-dbcat],[data-dbopen],[data-dbsort],[data-dbsub],[data-dbmgr],[data-cmnew],[data-cmdel],[data-cmsubdel],[data-dbdel],[data-dbtrash],[data-dbrestore],[data-dbmerge],[data-dbsrc]'); if (!t) return;
     var ds = t.dataset;
-    if (ds.cmnew || ds.cmdel != null || ds.cmsubdel) { mgrClick(ds); }
-    else if (ds.dbmgr) { DB.mgr = ds.dbmgr === '1'; renderDB(); }
+    if (ds.dbdel) { e.preventDefault(); delProduct(ds.dbdel); }
+    else if (ds.dbtrash) { DB.trash = ds.dbtrash === '1'; DB.mgr = false; renderDB(); }
+    else if (ds.dbrestore) { restoreProduct(ds.dbrestore); }
+    else if (ds.dbmerge) { load(); productDB(); if (askMerge(ds.src, ds.dbmerge)) mergeInto(ds.src, ds.dbmerge); }
+    else if (ds.dbsrc) { DB.src = ds.dbsrc; renderDB(); }
+    else if (ds.cmnew || ds.cmdel != null || ds.cmsubdel) { mgrClick(ds); }
+    else if (ds.dbmgr) { DB.mgr = ds.dbmgr === '1'; DB.trash = false; renderDB(); }
     else if (ds.dbsub != null) { DB.sub = ds.dbsub; renderDB(); }
     else if (ds.dbcat) { DB.cat = ds.dbcat; DB.sub = '*'; renderDB(); }
     else if (ds.dbopen) { DB.open[ds.dbopen] = !DB.open[ds.dbopen]; renderDB(); }
@@ -1862,17 +1926,14 @@ function init() {
   $('dbAdd').onclick = addProduct;
   $('dbBody').addEventListener('submit', onEditSubmit); $('dbBody').addEventListener('change', onEditChange);
   $('dbMgr').addEventListener('change', onMgrChange); $('dbMgr').addEventListener('keydown', onMgrKey);
-  $('mQ').addEventListener('input', renderMap);
-  $('mBody').addEventListener('change', onMapChange);
   $('tBody').addEventListener('change', onPriceChange);
   $('tBody').addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.classList.contains('pe')) e.target.blur(); });
-  $('mAcceptAll').onclick = acceptAll;
   var later = function () { var a = document.activeElement; if (a && a.closest && (a.closest('#mBody') || a.closest('form.edf') || a.closest('#dbMgr') || (a.classList && a.classList.contains('pe')))) return; if (window.DSYNC && DSYNC.whenIdle) DSYNC.whenIdle(refresh); else refresh(); };
   window.addEventListener('dsync:remote', later);
   window.addEventListener('storage', function (e) { if (!e.key || /^(dp_|damrong_pos)/.test(e.key)) later(); });
   render();
 }
-window.PRICE = { upsertRec: function (k, p) { if (!D) load(); productDB(); return upsertRec(k, p); }, productDB: function () { if (!D) load(); return productDB(); }, refresh: refresh, savePrices: function (l) { return savePrices(l); }, data: function () { if (!D) load(); return D; }, todayRows: function (d) { if (!D) load(); return todayRows(d || S.day); }, suggest: function (r) { if (!D) load(); return suggest(r); }, canonOf: function (r) { if (!D) load(); return canonOf(r); }, state: S };
+window.PRICE = { mergeInto: function (a, b) { return mergeInto(a, b); }, delProduct: function (k) { if (!D) load(); productDB(); delProduct(k); }, restore: function (k) { restoreProduct(k); }, upsertRec: function (k, p) { if (!D) load(); productDB(); return upsertRec(k, p); }, productDB: function () { if (!D) load(); return productDB(); }, refresh: refresh, savePrices: function (l) { return savePrices(l); }, data: function () { if (!D) load(); return D; }, todayRows: function (d) { if (!D) load(); return todayRows(d || S.day); }, suggest: function (r) { if (!D) load(); return suggest(r); }, canonOf: function (r) { if (!D) load(); return canonOf(r); }, state: S };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
 </script>
