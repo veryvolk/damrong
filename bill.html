@@ -10036,8 +10036,8 @@ setTimeout(posInboxRender, 300);
   window.BILL_LASTBILL = { find: findBills, state: ST };
 })();
 </script>
-<style>/* BILL-NOTE v2 — หมายเหตุในบิล (ไม่มีคำว่าหมายเหตุ · ว่าง = ไม่แสดง) */
-.bill-note{margin:10px 8px 0}
+<style>/* BILL-NOTE v3 — หมายเหตุในบิล (ไม่มีคำว่าหมายเหตุ · ว่าง = ไม่แสดง) */
+.r-total .bill-note{flex:1;min-width:0;margin-right:auto;align-self:center;text-align:left;padding-right:10px}
 .bill-note:not(.has){display:none}
 .bill-disc-row .bill-note-input{flex:1;min-width:0;margin-right:auto;min-height:34px;padding:5px 10px}
 .bill-note-input{display:block;width:100%;text-align:left;box-sizing:border-box;min-height:38px;resize:vertical;font-family:'Sarabun',sans-serif;font-size:13.5px;line-height:1.5;color:#1a2340;padding:7px 10px;border:1.5px dashed #b9c8e0;border-radius:9px;background:#fbfcfe}
@@ -10049,7 +10049,7 @@ setTimeout(posInboxRender, 300);
 .bp-page .bill-note.has .bill-note-show{display:block}
 @media print{.bill-note-input{display:none!important}.bill-note-show.has{display:block!important}.bill-note-show:not(.has){display:none!important}}
 </style>
-<script>/* BILL-NOTE v2 · 4 ธ.ค. 2026 (v2: ช่องพิมพ์อยู่บรรทัดเดียวกับส่วนลด ชิดซ้าย)
+<script>/* BILL-NOTE v3 · 4 ธ.ค. 2026 (v2: ช่องพิมพ์อยู่บรรทัดเดียวกับส่วนลด ชิดซ้าย · v3: ในรูป/พิมพ์ ข้อความอยู่บรรทัดเดียวกับยอดรวม ชิดซ้าย)
    ช่องหมายเหตุใต้ยอดรวม · ตอนทำบิลเป็นช่องพิมพ์ · รูปบิล/พิมพ์ = ข้อความเปล่า ๆ (ว่าง = ไม่มีอะไรเลย)
    เก็บใน bill.note (saveBillToHistory — patch_bill_note.py แก้ 1 บรรทัด) · ห่อ renderDoc / billToDocShape / captureOpts */
 (function () {
@@ -10090,7 +10090,7 @@ setTimeout(posInboxRender, 300);
       ta.addEventListener('input', function () { sync(show, ta.value); wrap.classList.toggle('has', !!ta.value.trim()); if (el.id === 'doc' && window._accumulated) window._accumulated._note = ta.value; if (d) d.note = ta.value; grow(ta); });
       wrap.appendChild(show); wrap.classList.toggle('has', !!v.trim());
       if (drow) drow.insertBefore(ta, drow.firstChild); else wrap.insertBefore(ta, show);
-      tot.parentNode.insertBefore(wrap, tot.nextSibling);
+      tot.insertBefore(wrap, tot.firstChild); /* บรรทัดเดียวกับยอดรวม ชิดซ้าย */
       setTimeout(function () { grow(ta); }, 0);
     } catch (e) { if (window.console) console.warn('bill-note', e); }
     return r;
