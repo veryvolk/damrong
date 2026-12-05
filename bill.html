@@ -5828,6 +5828,7 @@ function doMergeCust(from, to) {
 
   if (!confirm("รวมชื่อลูกค้า\n\nจาก : " + from + "\nเป็น : " + to +
       "\n\nจะเปลี่ยนชื่อใน\n· บิล " + nb + " ใบ\n· รายการรับเงิน " + np + " รายการ" +
+      "\n· บิลที่ช่องจังหวัดว่าง จะเติมจังหวัดของลูกค้าปลายทางให้" +
       "\n\nไม่มีการลบบิลหรือยอดเงิน และจะดาวน์โหลดไฟล์สำรองไว้ก่อน\n\nยืนยันรวมเลยไหม?")) return;
 
   try {
@@ -5839,7 +5840,8 @@ function doMergeCust(from, to) {
     a.click();
   } catch (e) {}
 
-  hist.forEach(function (b) { if ((b.cust || "") === from) b.cust = to; });
+  var renamed = {};
+  hist.forEach(function (b) { if ((b.cust || "") === from) { b.cust = to; renamed[b._uid || b.no] = 1; } });
   pays.forEach(function (p) { if ((p.cust || "") === from) p.cust = to; });
 
   /* ทะเบียนลูกค้า: เก็บรายการปลายทาง เติมช่องที่ยังว่างจากรายการต้นทาง */
@@ -5855,6 +5857,16 @@ function doMergeCust(from, to) {
     custs[iF].name = to;
   }
 
+  /* v137.16: บิลที่เพิ่งเปลี่ยนชื่อ ถ้าช่องจังหวัดยังว่าง ให้เติมจากทะเบียนลูกค้าปลายทาง
+     (ชื่อเดิมมักมีจังหวัดติดอยู่ในชื่อ ระบบจึงเว้นช่องจังหวัดไว้ พอเปลี่ยนชื่อแล้วจะกลายเป็น "-") */
+  var destProv = "", nFill = 0;
+  custs.forEach(function (x) { if (x && x.name === to && x.prov) destProv = String(x.prov).trim(); });
+  if (destProv) {
+    hist.forEach(function (b) {
+      if (renamed[b._uid || b.no] && !String(b.prov || "").trim()) { b.prov = destProv; nFill++; }
+    });
+  }
+
   saveHistory(hist);
   savePayments(pays);
   safeSet(KCUST, JSON.stringify(custs));
@@ -5863,7 +5875,8 @@ function doMergeCust(from, to) {
   renderCustTable();
   renderMergeTool();
   say("✅ รวมเรียบร้อย — เปลี่ยนชื่อในบิล " + nb + " ใบ และรายการรับเงิน " + np +
-      " รายการ ให้เป็น \"" + posEsc(to) + "\"", "#0F6E56");
+      " รายการ ให้เป็น \"" + posEsc(to) + "\"" +
+      (nFill ? "<br>เติมจังหวัด \"" + posEsc(destProv) + "\" ให้บิลที่ช่องจังหวัดว่าง " + nFill + " ใบ" : ""), "#0F6E56");
 }
 
 function renderCustTable() {
