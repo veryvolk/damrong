@@ -9831,11 +9831,16 @@ function posBilledMap() {
 
 /* ตั้งราคาสินค้า 1 บรรทัด — ใช้ findEntry ก่อน เหมือน parseText ทุกประการ (ตรงชื่อเป็นทางสำรอง) */
 function posPriceItem(name, qty) {
-  var k = posKey(name), e = findEntry(String(name).trim() + " " + qty), i;
+  /* v137.14: บิลจาก POS ต้องใช้ชื่อสินค้าตามที่กรอกใน POS เป๊ะ ๆ
+     ของเดิมเรียก findEntry() ก่อน ซึ่งเป็นการ "เดา" แบบ prefix สำหรับบรรทัดที่พิมพ์เอง
+     "ลอก ญ" จึงไปตรงกับโค้ด "ลอก" แล้วเอาชื่อในตารางราคา ("ลอก ก") มาทับ พร้อมราคาผิดไปด้วย
+     ที่นี่จึงจับเฉพาะแบบตรงตัว และไม่เอาชื่อจากตารางราคามาแทนชื่อจาก POS เลย
+     (findEntry ยังใช้เหมือนเดิมกับบิลที่พิมพ์/วางข้อความเอง ไม่ได้แตะ) */
+  var k = posKey(name), e = null, i;
   for (i = 0; !e && i < prices.length; i++) if (posKey(prices[i].code) === k) e = prices[i];
   for (i = 0; !e && i < prices.length; i++) if (posKey(prices[i].name) === k) e = prices[i];
-  var itemName = e ? (e.name || e.code) : String(name).trim();
-  var price = e ? (e.price || 0) : 0;
+  var itemName = String(name).trim();
+  var price = e ? (e.price || 0) : 0;   /* ไม่เจอในตารางราคา = ปล่อยว่างให้ใส่เอง ดีกว่าเดาราคาผิด */
   return { name: itemName, qty: qty, price: price, total: price > 0 ? qty * price : null, noPrice: price === 0 };
 }
 
