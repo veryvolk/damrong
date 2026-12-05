@@ -3793,13 +3793,13 @@ function clearInv(){
 }
 
 function saveBillOnly(){
-  saveBillToHistory();
-  /* แสดงผล feedback */
+  var _res = saveBillToHistory();   /* v137.15: "new" | "updated" | "" */
+  /* แสดงผล feedback ตามจริง ของเดิมขึ้น "บันทึกแล้ว" ทุกครั้งแม้ไม่ได้บันทึกอะไร */
   var btn = document.getElementById("btn-save-bill");
   if(btn){
     var orig = btn.innerHTML;
-    btn.innerHTML = "✅ บันทึกแล้ว";
-    btn.style.background = "#0F6E56";
+    btn.innerHTML = _res === "updated" ? "✅ อัปเดตบิลแล้ว" : (_res ? "✅ บันทึกแล้ว" : "⚠️ ยังไม่ได้บันทึก");
+    btn.style.background = _res ? "#0F6E56" : "#A32D2D";
     btn.disabled = true;
     setTimeout(function(){
       btn.innerHTML = orig;
@@ -3874,8 +3874,16 @@ function parseBillDate(dateStr, guardYearRollover) {
 }
 
 function saveBillToHistory(){
-  if(!_accumulated) return;
-  if(_accumulated._saved) return;
+  if(!_accumulated) return "";
+  /* v137.15: กดบันทึกซ้ำหลังแก้ราคา = อัปเดตบิลเดิม (เลขบิล วันที่ สถานะชำระ คงเดิม)
+     ของเดิม return ทิ้งเฉย ๆ ราคาที่แก้หลังกดบันทึกครั้งแรกจึงไม่เข้าประวัติบิล */
+  var _isUpd = false;
+  if(_accumulated._saved){
+    if(!_accumulated._savedNo && !_accumulated._savedUid) return "";
+    _accumulated._replaceNo  = _accumulated._savedNo  || _accumulated._replaceNo;
+    _accumulated._replaceUid = _accumulated._savedUid || _accumulated._replaceUid;
+    _isUpd = true;
+  }
 
   var merged = buildMerged(_accumulated);
 
@@ -3885,6 +3893,20 @@ function saveBillToHistory(){
 
   var finalItems = domItems || merged.items;
   var finalGrand = domGrand > 0 ? domGrand : merged.grand;
+
+  /* v137.15: ถ้าบิลนี้รับเงินไปแล้ว และยอดใหม่น้อยกว่าเงินที่รับมา ต้องเตือนก่อน
+     ไม่งั้นจะกลายเป็นจ่ายเกินแบบเงียบ ๆ แบบที่เคยเจอกับบิล INV-2026-8413 */
+  if(_isUpd){
+    try{
+      var _am = (typeof buildAllocMap === "function") ? buildAllocMap() : {};
+      var _k  = _accumulated._savedUid || _accumulated._savedNo;
+      var _paid = Number(_am[_k] || 0);
+      if(_paid > 0.005 && finalGrand + 0.005 < _paid &&
+         !confirm("บิลนี้รับเงินไปแล้ว " + fmtN(_paid) + " บาท\n" +
+                  "ยอดใหม่ " + fmtN(finalGrand) + " บาท น้อยกว่าเงินที่รับมา\n\n" +
+                  "ถ้าบันทึก บิลนี้จะกลายเป็นจ่ายเกิน ต้องไปแก้รายการรับเงินด้วย\n\nบันทึกต่อไหม?")) return "";
+    }catch(e){}
+  }
 
   /* แปลงวันที่จากบิล (เช่น "5/6" หรือ "06/06/2026") เป็น ISO */
   var billDate = parseBillDate(merged.date, true);   /* true = กันบั๊กข้ามปี เฉพาะตอนบันทึกบิลใหม่ */
@@ -3963,7 +3985,10 @@ function saveBillToHistory(){
   pushBill(bill);
   }
   _accumulated._saved = true;
+  _accumulated._savedUid = bill._uid;          /* v137.15: ไว้อัปเดตใบเดิมเมื่อกดบันทึกซ้ำ */
+  _accumulated._savedNo  = bill.no;
   if (typeof posInboxRender === "function") posInboxRender();
+  return _isUpd ? "updated" : "new";
 }
 
 /* CAPTURE-FIX v1 */
@@ -10139,14 +10164,23 @@ setTimeout(posInboxRender, 300);
   var ST = { list: [], i: 0, cur: {} };
 
   function findBills(x) {
-    var c = x.cust || {}, a = window._accumulated || {}, keys = {};
-    [a.cust, c.billName, c.name, (c.name || '') + ' ' + (c.province || ''), (a.cust || '') + ' ' + (a.prov || '')].forEach(function (s) { var k = K(s); if (k) keys[k] = 1; });
+    var c = x.cust || {}, a = window._accumulated || {}, keys = {}, cores = {};
+    /* v137.15: เก็บ "ชื่อหลัก" (คำแรก) ไว้ด้วย เพื่อให้ "พันทิพย์ มหาสารคาม" กับ
+       "พันทิพย์ มหาสาคาม มหาสารคาม" ถือเป็นลูกค้าคนเดียวกันในแผงอ้างอิงนี้
+       (ใช้เฉพาะตอนหาบิลเก่ามาเทียบราคา ไม่ได้ไปรวมข้อมูลจริง) */
+    [a.cust, c.billName, c.name, (c.name || '') + ' ' + (c.province || ''), (a.cust || '') + ' ' + (a.prov || '')].forEach(function (s) {
+      var k = K(s); if (k) keys[k] = 1;
+      var f = K(String(s || '').trim().split(/\s+/)[0] || '');
+      if (f && f.length >= 3) cores[f] = 1;
+    });
     var skip = x.bill ? (x.bill._uid || x.bill.no) : '';
     var h = (typeof loadHistory === 'function' ? loadHistory() : []) || [];
     var out = h.map(function (b, i) { return { b: b, i: i }; }).filter(function (o) {
       var b = o.b; if (!b || !Array.isArray(b.items)) return false;
       if (skip && (b._uid === skip || (!b._uid && b.no === skip))) return false;
-      return keys[K(b.cust)] || keys[K((b.cust || '') + ' ' + (b.prov || ''))];
+      if (keys[K(b.cust)] || keys[K((b.cust || '') + ' ' + (b.prov || ''))]) return true;
+      var bf = K(String(b.cust || '').trim().split(/\s+/)[0] || '');
+      return !!(bf && bf.length >= 3 && cores[bf]);   /* v137.15: ชื่อหลักตรงกัน */
     });
     out.sort(function (p, q) { var a1 = iso(p.b.date), b1 = iso(q.b.date); return a1 < b1 ? 1 : a1 > b1 ? -1 : p.i - q.i; });
     return out.map(function (o) { return o.b; });
