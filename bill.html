@@ -10335,7 +10335,7 @@ setTimeout(posInboxRender, 300);
   window.BILL_NOTE = { noteFor: noteFor };
 })();
 </script>
-<script>/* PRODKIT v1.2 · 6 ธ.ค. 2026 — ฐานข้อมูลสินค้า (dp_products_v1) = ข้อมูลหลัก · ตารางราคาเก่า (dp_v4) = สำเนาที่สร้างให้อัตโนมัติ
+<script>/* PRODKIT v1.3 · 6 ธ.ค. 2026 — ฐานข้อมูลสินค้า (dp_products_v1) = ข้อมูลหลัก · ตารางราคาเก่า (dp_v4) = สำเนาที่สร้างให้อัตโนมัติ
    ใช้ร่วมกัน: หน้าราคาสินค้า · POS · ระบบบิล
    - เปิดใช้เมื่อ dp_prodcat_v1.master.on = true (ตั้งตอน "เริ่มใช้ระบบราคาใหม่" ในหน้าราคา)
    - แถวสินค้าใน dp_v4 สร้างจาก record ที่ยังใช้อยู่ (ไม่ลบ/ไม่ผสาน, มีราคา หรือมาจากตารางเดิม)
@@ -10408,7 +10408,9 @@ setTimeout(posInboxRender, 300);
     if (_ix && _ixSig === sig) return _ix;
     var rs = recs(), m = byKey(rs), ix = new Map();
     var put = function (name, key) { var k = sk(name); if (k && !ix.has(k)) ix.set(k, key); };
-    rs.forEach(function (r) { var f = finalOf(r, m), key = f ? f.key : r.key; [r.name, r.key, r.code, r.full, r.orig].forEach(function (x) { put(x, key); }); });
+    /* ลำดับสำคัญ: key → รหัส → ชื่อ → ชื่อเดิม → ชื่อเต็ม (ตารางเดิมมีชื่อซ้ำ เช่น "ดำ ก" = ทั้งรหัส ดำ ก และชื่อย่อของ หมึกน้ำดำ ก 20-25 → ให้รหัสตรงชนะ) */
+    var fk = rs.map(function (r) { var f = finalOf(r, m); return [r, f ? f.key : r.key]; });
+    ['key', 'code', 'name', 'orig', 'full'].forEach(function (fld) { fk.forEach(function (x) { put(x[0][fld], x[1]); }); });
     (rd(V4, []) || []).forEach(function (p) { if (!p || isFee(p)) return; var key = p.pk || sk(p.code || p.name); put(p.code, key); put(p.name, key); });
     _ix = ix; _ixSig = sig; return ix;
   }
