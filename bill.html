@@ -10335,7 +10335,7 @@ setTimeout(posInboxRender, 300);
   window.BILL_NOTE = { noteFor: noteFor };
 })();
 </script>
-<script>/* PRODKIT v1.1 · 6 ธ.ค. 2026 — ฐานข้อมูลสินค้า (dp_products_v1) = ข้อมูลหลัก · ตารางราคาเก่า (dp_v4) = สำเนาที่สร้างให้อัตโนมัติ
+<script>/* PRODKIT v1.2 · 6 ธ.ค. 2026 — ฐานข้อมูลสินค้า (dp_products_v1) = ข้อมูลหลัก · ตารางราคาเก่า (dp_v4) = สำเนาที่สร้างให้อัตโนมัติ
    ใช้ร่วมกัน: หน้าราคาสินค้า · POS · ระบบบิล
    - เปิดใช้เมื่อ dp_prodcat_v1.master.on = true (ตั้งตอน "เริ่มใช้ระบบราคาใหม่" ในหน้าราคา)
    - แถวสินค้าใน dp_v4 สร้างจาก record ที่ยังใช้อยู่ (ไม่ลบ/ไม่ผสาน, มีราคา หรือมาจากตารางเดิม)
@@ -10432,14 +10432,36 @@ setTimeout(posInboxRender, 300);
     try { localStorage.setItem(PR, JSON.stringify(a)); } catch (e) { return null; }
     _ix = null; mirror(); return { from: from, to: price, name: r.name };
   }
-  window.PRODKIT = { same: same, V4: V4, PR: PR, CT: CT, clean: clean, sk: sk, isFee: isFee, master: master, cats: cats, recs: recs, rows: rows, compose: compose, mirror: mirror, keyOf: keyOf, recOf: recOf, isHidden: isHidden, setPrice: setPrice, finalOf: finalOf };
+  /* ── ต้นทุน: rec.costs[{from(วันที่), cost, at}] ใช้ค่าล่าสุดที่ from ≤ วันนั้น · log rec.cHist (ย้อนได้ในหน้าราคาสินค้า) ── */
+  function costAt(r, d) { var hit = null; (r && Array.isArray(r.costs) ? r.costs : []).forEach(function (c) { if (c && c.from && c.from <= d && num(c.cost) > 0 && (!hit || c.from > hit.from || (c.from === hit.from && (c.at || '') >= (hit.at || '')))) hit = c; }); return hit; }
+  var _cm = null, _cmRaw = null, _cmT = 0;
+  function costOf(name, d) { /* ต้นทุนของ "ชื่อสินค้าในบิล" ณ วันที่ d → {cost, from, exact} | null (แคชไว้ อ่านเร็วพอสำหรับบิลหลายพันใบ) */
+    if (!name || !d) return null; var t = Date.now();
+    if (!_cm || t - _cmT > 1500) { _cmT = t; var raw = localStorage.getItem(PR) || ''; if (raw !== _cmRaw || !_cm) { _cmRaw = raw; _cm = {}; } }
+    if (!Object.prototype.hasOwnProperty.call(_cm, name)) { var k = keyOf(name), r = k ? recOf(k) : null; _cm[name] = r && Array.isArray(r.costs) && r.costs.length ? r : null; }
+    var hit = costAt(_cm[name], d); return hit ? { cost: num(hit.cost), from: hit.from, exact: hit.from === d } : null;
+  }
+  function setCost(key, date, cost, why) { /* เฉพาะสินค้าที่มีในฐานข้อมูล · cost null = ลบต้นทุนของวันนั้น */
+    if (!key || !date) return null; cost = cost == null || cost === '' ? null : Math.round(num(cost) * 100) / 100; if (cost != null && !(cost > 0)) return null;
+    var a = recs(), r = a.find(function (x) { return x.key === key; }), now = new Date().toISOString(); if (!r) return null;
+    r.costs = Array.isArray(r.costs) ? r.costs : [];
+    var old = r.costs.find(function (c) { return c.from === date; }), eff = costAt(r, date);
+    if (cost == null) { if (!old) return { same: true }; r.costs = r.costs.filter(function (c) { return c !== old; }); }
+    else { if (eff && num(eff.cost) === cost) return { same: true, to: cost }; r.costs = r.costs.filter(function (c) { return c.from !== date; }); r.costs.push({ from: date, cost: cost, at: now }); }
+    r.cHist = (r.cHist || []).concat([{ at: now, d: date, prev: old ? num(old.cost) : null, was: eff ? num(eff.cost) : null, to: cost, why: why || '' }]).slice(-80); r.updatedAt = now;
+    try { localStorage.setItem(PR, JSON.stringify(a)); } catch (e) { return null; }
+    _cm = null; return { from: eff ? num(eff.cost) : null, to: cost, name: r.name };
+  }
+  window.PRODKIT = { costOf: costOf, setCost: setCost, costAt: costAt, same: same, V4: V4, PR: PR, CT: CT, clean: clean, sk: sk, isFee: isFee, master: master, cats: cats, recs: recs, rows: rows, compose: compose, mirror: mirror, keyOf: keyOf, recOf: recOf, isHidden: isHidden, setPrice: setPrice, finalOf: finalOf };
 })();</script>
 <style>/* BILL-PRODDB v1 */
 .pdb-banner{background:#eef5ff;border:2px solid #2a5bd7;border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:14px;line-height:1.55;color:#1a2340}
 .pdb-banner a{color:#2a5bd7;font-weight:800}
+.pdb-ctag{font-size:10.5px;color:#2a5bd7;font-weight:700;margin-top:2px;white-space:nowrap}
+.pdb-cnote{background:#eef5ff;border:1px solid #c5d3ef;border-radius:8px;padding:7px 11px;font-size:12px;color:#1a3a8f;margin-bottom:10px}
 .pdb-ro input,.pdb-ro select{background:#f3f5f9!important;color:#6a7a91!important;pointer-events:none}
 </style>
-<script>/* BILL-PRODDB v1.2 · 6 ธ.ค. 2026 — ระบบบิลใช้ฐานข้อมูลสินค้า (ต้องมี PRODKIT ก่อน)
+<script>/* BILL-PRODDB v1.3 · 6 ธ.ค. 2026 — ระบบบิลใช้ฐานข้อมูลสินค้า (ต้องมี PRODKIT ก่อน)
    ทำงานเมื่อเปิดระบบราคาใหม่แล้ว · ไม่งั้นเหมือนเดิมทุกอย่าง
    1) ทุกครั้งที่บิลจะเขียนตารางราคา (safeSet dp_v4): ค่ากล่อง/ค่าส่ง ตามที่บิลแก้ · แถวสินค้า = จากฐานข้อมูลเสมอ
    2) loadP ไม่เติมสินค้า DEF ที่ลบไปแล้วกลับมา
@@ -10483,8 +10505,72 @@ setTimeout(posInboxRender, 300);
   }
   if (typeof window.renderTable === 'function') { var _rt = window.renderTable; window.renderTable = function () { var r = _rt.apply(this, arguments); try { pageFix(); } catch (e) {} return r; }; }
   function reload() { try { loadP(); if (typeof window._catCache === 'object' && window._catCache) { for (var k in window._catCache) delete window._catCache[k]; } } catch (e) {} navFix(); pageFix(); }
-  window.addEventListener('storage', function (e) { if (e.key === KP || e.key === K.PR || e.key === K.CT) reload(); });
-  window.addEventListener('dsync:remote', function (e) { var ks = (e.detail && e.detail.keys) || []; if (ks.indexOf(K.PR) >= 0 || ks.indexOf(K.CT) >= 0) reload(); });
+  function costRefresh() { try { var pg = document.getElementById('pg-cost'); if (pg && pg.classList.contains('on') && typeof renderCostTable === 'function') renderCostTable(); if (typeof updatePendingBadge === 'function') updatePendingBadge(); } catch (e) {} }
+  window.addEventListener('storage', function (e) { if (e.key === KP || e.key === K.PR || e.key === K.CT) reload(); if (e.key === K.PR) costRefresh(); });
+  window.addEventListener('dsync:remote', function (e) { var ks = (e.detail && e.detail.keys) || []; if (ks.indexOf(K.PR) >= 0 || ks.indexOf(K.CT) >= 0) { reload(); costRefresh(); } });
+  /* 6) ต้นทุน: ใช้ต้นทุนจากฐานข้อมูลสินค้า (ที่ใส่ในหน้าราคาสินค้า) ด้วย
+     ลำดับ: ทุนรายบิล → ทุนที่ใส่ในฐานข้อมูล "วันนั้นพอดี" → ทุนรายวันเดิมของบิล → ทุนคงที่ (กล่อง) → ทุนล่าสุดในฐานข้อมูลก่อนวันนั้น
+     ไม่แก้บิล/ยอดหนี้ · ไม่ลบทุนรายวันเดิม · ใส่ทุนในหน้านี้ → บันทึกลงฐานข้อมูลด้วย (สินค้าที่มีในฐานข้อมูล) */
+  function okv(v) { return v !== undefined && v !== null && v !== '' && !isNaN(v); }
+  function rdj(k) { try { return (typeof _readOnlyJSON === 'function') ? _readOnlyJSON(k) : JSON.parse(localStorage.getItem(k) || '{}'); } catch (e) { return {}; } }
+  function dbCost(name, iso) { return on() && K.costOf ? K.costOf(name, iso) : null; }
+  if (typeof window.getItemCost === 'function' && K.costOf) {
+    var _gic = window.getItemCost;
+    window.getItemCost = function (uid, iso, name) {
+      if (!on()) return _gic.apply(this, arguments);
+      var bc = rdj(typeof KBILLCOST !== 'undefined' ? KBILLCOST : 'dp_billcost_v1');
+      if (bc[uid] && okv(bc[uid][name])) return Number(bc[uid][name]);
+      var d = dbCost(name, iso); if (d && d.exact) return d.cost;
+      var v = _gic.apply(this, arguments); if (v !== null && v !== undefined) return v;
+      return d ? d.cost : null;
+    };
+  }
+  function effDay(iso, name, dayCost) { /* ทุนที่ใช้จริงของวันนั้น (ไม่นับทุนรายบิล) */
+    var d = dbCost(name, iso); if (d && d.exact) return { v: d.cost, src: 'db', d: d };
+    if (dayCost && okv(dayCost[name])) return { v: Number(dayCost[name]), src: 'day' };
+    var fc = rdj(typeof KFIXCOST !== 'undefined' ? KFIXCOST : 'dp_fixedcost_v1'); if (okv(fc[name])) return { v: Number(fc[name]), src: 'fix' };
+    return d ? { v: d.cost, src: 'db', d: d } : null;
+  }
+  if (typeof window.renderCostTable === 'function' && typeof window.loadDailyCost === 'function') {
+    var _rct = window.renderCostTable, _ldc = window.loadDailyCost;
+    window.renderCostTable = function () {
+      if (!on()) return _rct.apply(this, arguments);
+      var el = document.getElementById('cost-date'), iso = (el && el.value) || (typeof todayISO === 'function' ? todayISO() : ''), marks = {};
+      window.loadDailyCost = function () {
+        var dc = _ldc(), day = Object.assign({}, dc[iso] || {}), out = Object.assign({}, dc);
+        try { Object.keys(getProductsSoldOn(iso)).forEach(function (nm) { var e = effDay(iso, nm, dc[iso]); if (e && e.src === 'db') { day[nm] = e.v; marks[nm] = e.d; } }); } catch (x) {}
+        out[iso] = day; return out;
+      };
+      var r; try { r = _rct.apply(this, arguments); } finally { window.loadDailyCost = _ldc; }
+      try {
+        var wrap = document.getElementById('cost-table-wrap');
+        if (wrap) wrap.querySelectorAll('input[data-name]').forEach(function (inp) {
+          var m = marks[inp.getAttribute('data-name')]; if (!m) return;
+          var tag = document.createElement('div'); tag.className = 'pdb-ctag'; tag.textContent = m.exact ? '🏷️ จากหน้าราคาสินค้า' : '🏷️ ราคาสินค้า · ตั้งแต่ ' + (typeof thaiDate === 'function' ? thaiDate(m.from) : m.from);
+          inp.title = 'ต้นทุนจากฐานข้อมูลสินค้า (หน้าราคาสินค้า) · แก้ตรงนี้ได้ จะบันทึกทั้งสองที่'; inp.parentNode.appendChild(tag);
+        });
+        if (wrap && !wrap.querySelector('.pdb-cnote')) { var nt = document.createElement('div'); nt.className = 'pdb-cnote'; nt.innerHTML = '🏷️ ต้นทุนที่ใส่ใน <b>หน้าราคาสินค้า</b> ขึ้นที่นี่อัตโนมัติ (ใช้ต่อไปจนกว่าจะเปลี่ยน) · แก้ที่นี่ก็บันทึกลงฐานข้อมูลสินค้าด้วย'; wrap.insertBefore(nt, wrap.firstChild); }
+      } catch (x) {}
+      return r;
+    };
+  }
+  if (typeof window.onCostInput === 'function' && K.setCost) {
+    var _oci = window.onCostInput;
+    window.onCostInput = function (inp) {
+      try {
+        if (on()) {
+          var el = document.getElementById('cost-date'), iso = (el && el.value) || todayISO(), name = inp.getAttribute('data-name'), val = String(inp.value).trim();
+          var key = K.keyOf(name), rec = key ? K.recOf(key) : null;
+          if (rec) {
+            var c = val === '' ? null : parseFloat(val), d = K.costOf(name, iso);
+            if (c == null) { if (d && d.exact) K.setCost(key, iso, null, 'หน้าบิล · ต้นทุนรายวัน'); }
+            else if (c > 0) K.setCost(key, iso, c, 'หน้าบิล · ต้นทุนรายวัน');
+          }
+        }
+      } catch (e) { if (window.console) console.warn('bill-proddb cost', e); }
+      return _oci.apply(this, arguments);
+    };
+  }
   compose(); navFix(); pageFix();
   window.BILL_PRODDB = { reload: reload, on: on };
 })();

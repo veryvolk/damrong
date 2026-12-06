@@ -1187,7 +1187,7 @@ body.navc main{padding-left:max(18px,env(safe-area-inset-left))}
 </main></div>
 <dialog id="modal"><form id="modalForm"><div class="modalhead"><h2 id="modalTitle">เพิ่มข้อมูล</h2><button type="button" class="iconbtn" onclick="closeModal()">✕</button></div><div class="modalbody" id="modalBody"></div><div class="modalfoot"><button type="button" class="btn outline" onclick="closeModal()">ยกเลิก</button><button class="btn" type="submit">บันทึกข้อมูล</button></div></form></dialog>
 <div id="toast" class="toast"></div>
-<script>/* PRODKIT v1.1 · 6 ธ.ค. 2026 — ฐานข้อมูลสินค้า (dp_products_v1) = ข้อมูลหลัก · ตารางราคาเก่า (dp_v4) = สำเนาที่สร้างให้อัตโนมัติ
+<script>/* PRODKIT v1.2 · 6 ธ.ค. 2026 — ฐานข้อมูลสินค้า (dp_products_v1) = ข้อมูลหลัก · ตารางราคาเก่า (dp_v4) = สำเนาที่สร้างให้อัตโนมัติ
    ใช้ร่วมกัน: หน้าราคาสินค้า · POS · ระบบบิล
    - เปิดใช้เมื่อ dp_prodcat_v1.master.on = true (ตั้งตอน "เริ่มใช้ระบบราคาใหม่" ในหน้าราคา)
    - แถวสินค้าใน dp_v4 สร้างจาก record ที่ยังใช้อยู่ (ไม่ลบ/ไม่ผสาน, มีราคา หรือมาจากตารางเดิม)
@@ -1284,7 +1284,27 @@ body.navc main{padding-left:max(18px,env(safe-area-inset-left))}
     try { localStorage.setItem(PR, JSON.stringify(a)); } catch (e) { return null; }
     _ix = null; mirror(); return { from: from, to: price, name: r.name };
   }
-  window.PRODKIT = { same: same, V4: V4, PR: PR, CT: CT, clean: clean, sk: sk, isFee: isFee, master: master, cats: cats, recs: recs, rows: rows, compose: compose, mirror: mirror, keyOf: keyOf, recOf: recOf, isHidden: isHidden, setPrice: setPrice, finalOf: finalOf };
+  /* ── ต้นทุน: rec.costs[{from(วันที่), cost, at}] ใช้ค่าล่าสุดที่ from ≤ วันนั้น · log rec.cHist (ย้อนได้ในหน้าราคาสินค้า) ── */
+  function costAt(r, d) { var hit = null; (r && Array.isArray(r.costs) ? r.costs : []).forEach(function (c) { if (c && c.from && c.from <= d && num(c.cost) > 0 && (!hit || c.from > hit.from || (c.from === hit.from && (c.at || '') >= (hit.at || '')))) hit = c; }); return hit; }
+  var _cm = null, _cmRaw = null, _cmT = 0;
+  function costOf(name, d) { /* ต้นทุนของ "ชื่อสินค้าในบิล" ณ วันที่ d → {cost, from, exact} | null (แคชไว้ อ่านเร็วพอสำหรับบิลหลายพันใบ) */
+    if (!name || !d) return null; var t = Date.now();
+    if (!_cm || t - _cmT > 1500) { _cmT = t; var raw = localStorage.getItem(PR) || ''; if (raw !== _cmRaw || !_cm) { _cmRaw = raw; _cm = {}; } }
+    if (!Object.prototype.hasOwnProperty.call(_cm, name)) { var k = keyOf(name), r = k ? recOf(k) : null; _cm[name] = r && Array.isArray(r.costs) && r.costs.length ? r : null; }
+    var hit = costAt(_cm[name], d); return hit ? { cost: num(hit.cost), from: hit.from, exact: hit.from === d } : null;
+  }
+  function setCost(key, date, cost, why) { /* เฉพาะสินค้าที่มีในฐานข้อมูล · cost null = ลบต้นทุนของวันนั้น */
+    if (!key || !date) return null; cost = cost == null || cost === '' ? null : Math.round(num(cost) * 100) / 100; if (cost != null && !(cost > 0)) return null;
+    var a = recs(), r = a.find(function (x) { return x.key === key; }), now = new Date().toISOString(); if (!r) return null;
+    r.costs = Array.isArray(r.costs) ? r.costs : [];
+    var old = r.costs.find(function (c) { return c.from === date; }), eff = costAt(r, date);
+    if (cost == null) { if (!old) return { same: true }; r.costs = r.costs.filter(function (c) { return c !== old; }); }
+    else { if (eff && num(eff.cost) === cost) return { same: true, to: cost }; r.costs = r.costs.filter(function (c) { return c.from !== date; }); r.costs.push({ from: date, cost: cost, at: now }); }
+    r.cHist = (r.cHist || []).concat([{ at: now, d: date, prev: old ? num(old.cost) : null, was: eff ? num(eff.cost) : null, to: cost, why: why || '' }]).slice(-80); r.updatedAt = now;
+    try { localStorage.setItem(PR, JSON.stringify(a)); } catch (e) { return null; }
+    _cm = null; return { from: eff ? num(eff.cost) : null, to: cost, name: r.name };
+  }
+  window.PRODKIT = { costOf: costOf, setCost: setCost, costAt: costAt, same: same, V4: V4, PR: PR, CT: CT, clean: clean, sk: sk, isFee: isFee, master: master, cats: cats, recs: recs, rows: rows, compose: compose, mirror: mirror, keyOf: keyOf, recOf: recOf, isHidden: isHidden, setPrice: setPrice, finalOf: finalOf };
 })();</script>
 <script>
 (()=>{'use strict';
