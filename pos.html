@@ -1187,7 +1187,7 @@ body.navc main{padding-left:max(18px,env(safe-area-inset-left))}
 </main></div>
 <dialog id="modal"><form id="modalForm"><div class="modalhead"><h2 id="modalTitle">เพิ่มข้อมูล</h2><button type="button" class="iconbtn" onclick="closeModal()">✕</button></div><div class="modalbody" id="modalBody"></div><div class="modalfoot"><button type="button" class="btn outline" onclick="closeModal()">ยกเลิก</button><button class="btn" type="submit">บันทึกข้อมูล</button></div></form></dialog>
 <div id="toast" class="toast"></div>
-<script>/* PRODKIT v1.3 · 6 ธ.ค. 2026 — ฐานข้อมูลสินค้า (dp_products_v1) = ข้อมูลหลัก · ตารางราคาเก่า (dp_v4) = สำเนาที่สร้างให้อัตโนมัติ
+<script>/* PRODKIT v1.4 · 6 ธ.ค. 2026 — ฐานข้อมูลสินค้า (dp_products_v1) = ข้อมูลหลัก · ตารางราคาเก่า (dp_v4) = สำเนาที่สร้างให้อัตโนมัติ
    ใช้ร่วมกัน: หน้าราคาสินค้า · POS · ระบบบิล
    - เปิดใช้เมื่อ dp_prodcat_v1.master.on = true (ตั้งตอน "เริ่มใช้ระบบราคาใหม่" ในหน้าราคา)
    - แถวสินค้าใน dp_v4 สร้างจาก record ที่ยังใช้อยู่ (ไม่ลบ/ไม่ผสาน, มีราคา หรือมาจากตารางเดิม)
@@ -1306,7 +1306,9 @@ body.navc main{padding-left:max(18px,env(safe-area-inset-left))}
     try { localStorage.setItem(PR, JSON.stringify(a)); } catch (e) { return null; }
     _cm = null; return { from: eff ? num(eff.cost) : null, to: cost, name: r.name };
   }
-  window.PRODKIT = { costOf: costOf, setCost: setCost, costAt: costAt, same: same, V4: V4, PR: PR, CT: CT, clean: clean, sk: sk, isFee: isFee, master: master, cats: cats, recs: recs, rows: rows, compose: compose, mirror: mirror, keyOf: keyOf, recOf: recOf, isHidden: isHidden, setPrice: setPrice, finalOf: finalOf };
+  /* ตั้งแต่วันนี้ไป ต้นทุนในฐานข้อมูลสินค้า = หลัก (ชนะทุนรายวันเดิมของบิล) · ก่อนหน้านั้นใช้ทุนเดิมของบิลก่อน (กำไรบิลเก่าไม่เปลี่ยน) */
+  function costFrom() { var c = rd(CT, null); return (c && c.master && c.master.costFrom) || '2026-12-05'; }
+  window.PRODKIT = { costFrom: costFrom, costOf: costOf, setCost: setCost, costAt: costAt, same: same, V4: V4, PR: PR, CT: CT, clean: clean, sk: sk, isFee: isFee, master: master, cats: cats, recs: recs, rows: rows, compose: compose, mirror: mirror, keyOf: keyOf, recOf: recOf, isHidden: isHidden, setPrice: setPrice, finalOf: finalOf };
 })();</script>
 <script>
 (()=>{'use strict';

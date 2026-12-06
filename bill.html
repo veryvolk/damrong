@@ -10335,7 +10335,7 @@ setTimeout(posInboxRender, 300);
   window.BILL_NOTE = { noteFor: noteFor };
 })();
 </script>
-<script>/* PRODKIT v1.3 · 6 ธ.ค. 2026 — ฐานข้อมูลสินค้า (dp_products_v1) = ข้อมูลหลัก · ตารางราคาเก่า (dp_v4) = สำเนาที่สร้างให้อัตโนมัติ
+<script>/* PRODKIT v1.4 · 6 ธ.ค. 2026 — ฐานข้อมูลสินค้า (dp_products_v1) = ข้อมูลหลัก · ตารางราคาเก่า (dp_v4) = สำเนาที่สร้างให้อัตโนมัติ
    ใช้ร่วมกัน: หน้าราคาสินค้า · POS · ระบบบิล
    - เปิดใช้เมื่อ dp_prodcat_v1.master.on = true (ตั้งตอน "เริ่มใช้ระบบราคาใหม่" ในหน้าราคา)
    - แถวสินค้าใน dp_v4 สร้างจาก record ที่ยังใช้อยู่ (ไม่ลบ/ไม่ผสาน, มีราคา หรือมาจากตารางเดิม)
@@ -10454,7 +10454,9 @@ setTimeout(posInboxRender, 300);
     try { localStorage.setItem(PR, JSON.stringify(a)); } catch (e) { return null; }
     _cm = null; return { from: eff ? num(eff.cost) : null, to: cost, name: r.name };
   }
-  window.PRODKIT = { costOf: costOf, setCost: setCost, costAt: costAt, same: same, V4: V4, PR: PR, CT: CT, clean: clean, sk: sk, isFee: isFee, master: master, cats: cats, recs: recs, rows: rows, compose: compose, mirror: mirror, keyOf: keyOf, recOf: recOf, isHidden: isHidden, setPrice: setPrice, finalOf: finalOf };
+  /* ตั้งแต่วันนี้ไป ต้นทุนในฐานข้อมูลสินค้า = หลัก (ชนะทุนรายวันเดิมของบิล) · ก่อนหน้านั้นใช้ทุนเดิมของบิลก่อน (กำไรบิลเก่าไม่เปลี่ยน) */
+  function costFrom() { var c = rd(CT, null); return (c && c.master && c.master.costFrom) || '2026-12-05'; }
+  window.PRODKIT = { costFrom: costFrom, costOf: costOf, setCost: setCost, costAt: costAt, same: same, V4: V4, PR: PR, CT: CT, clean: clean, sk: sk, isFee: isFee, master: master, cats: cats, recs: recs, rows: rows, compose: compose, mirror: mirror, keyOf: keyOf, recOf: recOf, isHidden: isHidden, setPrice: setPrice, finalOf: finalOf };
 })();</script>
 <style>/* BILL-PRODDB v1 */
 .pdb-banner{background:#eef5ff;border:2px solid #2a5bd7;border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:14px;line-height:1.55;color:#1a2340}
@@ -10463,7 +10465,7 @@ setTimeout(posInboxRender, 300);
 .pdb-cnote{background:#eef5ff;border:1px solid #c5d3ef;border-radius:8px;padding:7px 11px;font-size:12px;color:#1a3a8f;margin-bottom:10px}
 .pdb-ro input,.pdb-ro select{background:#f3f5f9!important;color:#6a7a91!important;pointer-events:none}
 </style>
-<script>/* BILL-PRODDB v1.3 · 6 ธ.ค. 2026 — ระบบบิลใช้ฐานข้อมูลสินค้า (ต้องมี PRODKIT ก่อน)
+<script>/* BILL-PRODDB v1.4 · 6 ธ.ค. 2026 — ระบบบิลใช้ฐานข้อมูลสินค้า (ต้องมี PRODKIT ก่อน)
    ทำงานเมื่อเปิดระบบราคาใหม่แล้ว · ไม่งั้นเหมือนเดิมทุกอย่าง
    1) ทุกครั้งที่บิลจะเขียนตารางราคา (safeSet dp_v4): ค่ากล่อง/ค่าส่ง ตามที่บิลแก้ · แถวสินค้า = จากฐานข้อมูลเสมอ
    2) loadP ไม่เติมสินค้า DEF ที่ลบไปแล้วกลับมา
@@ -10511,7 +10513,7 @@ setTimeout(posInboxRender, 300);
   window.addEventListener('storage', function (e) { if (e.key === KP || e.key === K.PR || e.key === K.CT) reload(); if (e.key === K.PR) costRefresh(); });
   window.addEventListener('dsync:remote', function (e) { var ks = (e.detail && e.detail.keys) || []; if (ks.indexOf(K.PR) >= 0 || ks.indexOf(K.CT) >= 0) { reload(); costRefresh(); } });
   /* 6) ต้นทุน: ใช้ต้นทุนจากฐานข้อมูลสินค้า (ที่ใส่ในหน้าราคาสินค้า) ด้วย
-     ลำดับ: ทุนรายบิล → ทุนที่ใส่ในฐานข้อมูล "วันนั้นพอดี" → ทุนรายวันเดิมของบิล → ทุนคงที่ (กล่อง) → ทุนล่าสุดในฐานข้อมูลก่อนวันนั้น
+     ลำดับ: ทุนรายบิล → ทุนในฐานข้อมูล (วันนั้นพอดี หรือทุกวันตั้งแต่ costFrom) → ทุนรายวันเดิมของบิล → ทุนคงที่ (กล่อง) → ทุนล่าสุดในฐานข้อมูลก่อนวันนั้น
      ไม่แก้บิล/ยอดหนี้ · ไม่ลบทุนรายวันเดิม · ใส่ทุนในหน้านี้ → บันทึกลงฐานข้อมูลด้วย (สินค้าที่มีในฐานข้อมูล) */
   function okv(v) { return v !== undefined && v !== null && v !== '' && !isNaN(v); }
   function rdj(k) { try { return (typeof _readOnlyJSON === 'function') ? _readOnlyJSON(k) : JSON.parse(localStorage.getItem(k) || '{}'); } catch (e) { return {}; } }
@@ -10522,13 +10524,13 @@ setTimeout(posInboxRender, 300);
       if (!on()) return _gic.apply(this, arguments);
       var bc = rdj(typeof KBILLCOST !== 'undefined' ? KBILLCOST : 'dp_billcost_v1');
       if (bc[uid] && okv(bc[uid][name])) return Number(bc[uid][name]);
-      var d = dbCost(name, iso); if (d && d.exact) return d.cost;
+      var d = dbCost(name, iso); if (d && (d.exact || iso >= K.costFrom())) return d.cost;
       var v = _gic.apply(this, arguments); if (v !== null && v !== undefined) return v;
       return d ? d.cost : null;
     };
   }
   function effDay(iso, name, dayCost) { /* ทุนที่ใช้จริงของวันนั้น (ไม่นับทุนรายบิล) */
-    var d = dbCost(name, iso); if (d && d.exact) return { v: d.cost, src: 'db', d: d };
+    var d = dbCost(name, iso); if (d && (d.exact || iso >= K.costFrom())) return { v: d.cost, src: 'db', d: d };
     if (dayCost && okv(dayCost[name])) return { v: Number(dayCost[name]), src: 'day' };
     var fc = rdj(typeof KFIXCOST !== 'undefined' ? KFIXCOST : 'dp_fixedcost_v1'); if (okv(fc[name])) return { v: Number(fc[name]), src: 'fix' };
     return d ? { v: d.cost, src: 'db', d: d } : null;
@@ -10551,7 +10553,7 @@ setTimeout(posInboxRender, 300);
           var tag = document.createElement('div'); tag.className = 'pdb-ctag'; tag.textContent = m.exact ? '🏷️ จากหน้าราคาสินค้า' : '🏷️ ราคาสินค้า · ตั้งแต่ ' + (typeof thaiDate === 'function' ? thaiDate(m.from) : m.from);
           inp.title = 'ต้นทุนจากฐานข้อมูลสินค้า (หน้าราคาสินค้า) · แก้ตรงนี้ได้ จะบันทึกทั้งสองที่'; inp.parentNode.appendChild(tag);
         });
-        if (wrap && !wrap.querySelector('.pdb-cnote')) { var nt = document.createElement('div'); nt.className = 'pdb-cnote'; nt.innerHTML = '🏷️ ต้นทุนที่ใส่ใน <b>หน้าราคาสินค้า</b> ขึ้นที่นี่อัตโนมัติ (ใช้ต่อไปจนกว่าจะเปลี่ยน) · แก้ที่นี่ก็บันทึกลงฐานข้อมูลสินค้าด้วย'; wrap.insertBefore(nt, wrap.firstChild); }
+        if (wrap && !wrap.querySelector('.pdb-cnote')) { var nt = document.createElement('div'); nt.className = 'pdb-cnote'; nt.innerHTML = '🏷️ ตั้งแต่ ' + (typeof thaiDate === 'function' ? thaiDate(K.costFrom()) : K.costFrom()) + ' ใช้ <b>ต้นทุนจากฐานข้อมูลสินค้า</b> (หน้าราคาสินค้า) เป็นหลัก — ใช้ต่อไปจนกว่าจะเปลี่ยน · แก้ที่นี่ก็บันทึกลงฐานข้อมูลด้วย · สินค้าที่ยังไม่มีทุนในฐานข้อมูล ใช้ทุนที่ใส่ในหน้านี้'; wrap.insertBefore(nt, wrap.firstChild); }
       } catch (x) {}
       return r;
     };
