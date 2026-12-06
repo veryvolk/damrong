@@ -318,7 +318,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     'dp_bankinfo_v1':  { type: 'whole' },
     'dp_commstart_v1': { type: 'raw' }
   };
-  KEYS[POS_KEY] = { type: 'pos' };
+  KEYS[POS_KEY] = { type: 'pos' }; /* PRODKIT */ KEYS['dp_products_v1'] = { type: 'array', idf: 'id' }; KEYS['dp_prodcat_v1'] = { type: 'whole' };
   function keyOfStore(store) { return store.indexOf('pos.') === 0 ? POS_KEY : store; }
   function isMapped(k) { return Object.prototype.hasOwnProperty.call(KEYS, k); }
 
@@ -10333,6 +10333,157 @@ setTimeout(posInboxRender, 300);
     };
   }
   window.BILL_NOTE = { noteFor: noteFor };
+})();
+</script>
+<script>/* PRODKIT v1 · 6 ธ.ค. 2026 — ฐานข้อมูลสินค้า (dp_products_v1) = ข้อมูลหลัก · ตารางราคาเก่า (dp_v4) = สำเนาที่สร้างให้อัตโนมัติ
+   ใช้ร่วมกัน: หน้าราคาสินค้า · POS · ระบบบิล
+   - เปิดใช้เมื่อ dp_prodcat_v1.master.on = true (ตั้งตอน "เริ่มใช้ระบบราคาใหม่" ในหน้าราคา)
+   - แถวสินค้าใน dp_v4 สร้างจาก record ที่ยังใช้อยู่ (ไม่ลบ/ไม่ผสาน, มีราคา หรือมาจากตารางเดิม)
+     {code, name, price, category, sub, pk}  ไม่แก้ชื่อ → code/name เดิมของตาราง (บิลหน้าตาเหมือนเดิม) · แก้ชื่อ → ชื่อใหม่ + แถว alias ของชื่อเดิม
+   - แถว alias (alias:true) = ชื่อเดิม/ชื่อที่ผสานแล้ว → ชี้ไปสินค้าปลายทาง (ให้การวางข้อความ LINE และราคาครั้งก่อนยังจับได้)
+   - แถวค่ากล่อง/ค่าส่ง ไม่ยุ่ง (ยังแก้ในตารางเดิม/หน้าราคา) */
+(function () {
+  if (window.PRODKIT) return;
+  var V4 = 'dp_v4', PR = 'dp_products_v1', CT = 'dp_prodcat_v1';
+  var ZW = /[​-‍﻿]/g;
+  function rd(k, d) { try { var v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (e) { return d; } }
+  function clean(t) { return String(t == null ? '' : t).normalize('NFKC').replace(ZW, '').replace(/ํา/g, 'ำ').replace(/\s+/g, ' ').trim(); }
+  function sk(t) { return clean(t).toLocaleLowerCase('th').replace(/[‐‑‒–—−]/g, '-').replace(/\s+/g, ''); }
+  function num(x) { var v = Number(String(x == null ? '' : x).replace(/,/g, '')); return isFinite(v) ? v : 0; }
+  function isFee(p) { if (!p) return true; var t = String(p.code || p.name || ''); return p.category === 'ค่าส่ง' || p.category === 'กล่อง' || /ค่าส่ง|ค่าขนส่ง|ขนส่ง|กล่อง|ส่วนลด/.test(t); }
+  function cats() { var c = rd(CT, null); return c && Array.isArray(c.cats) ? c.cats : null; }
+  function master() { var c = rd(CT, null); return !!(c && c.master && c.master.on); }
+  function recs() { var a = rd(PR, []); return Array.isArray(a) ? a.filter(function (r) { return r && r.id && r.key; }) : []; }
+  function byKey(rs) { var m = new Map(); rs.forEach(function (r) { m.set(r.key, r); }); return m; }
+  function finalOf(r, m) { var hop = 0; while (r && r.mergedInto && hop++ < 6) { var t = m.get(r.mergedInto); if (!t) return { key: r.mergedInto, rec: null, name: r.mergedName || r.mergedInto }; r = t; } return r ? { key: r.key, rec: r, name: r.name } : null; }
+  function active(r) { return r && !r.hidden && !r.mergedInto; }
+  function inTable(r) { return active(r) && (num(r.price) > 0 || !!r.code); }
+  function renamed(r) { return !!(r.orig && clean(r.name) !== clean(r.orig)); }
+
+  /* แถวสินค้าของตารางราคา (ไม่รวมค่ากล่อง/ค่าส่ง) */
+  function rows(rs) {
+    rs = rs || recs(); var m = byKey(rs), out = [], seen = new Set();
+    var list = rs.filter(inTable).sort(function (a, b) { return (a.ord == null ? 1e9 : a.ord) - (b.ord == null ? 1e9 : b.ord) || clean(a.name).localeCompare(clean(b.name), 'th'); });
+    var add = function (row) { var k = sk(row.code); if (!k || seen.has(k)) return; seen.add(k); out.push(row); };
+    list.forEach(function (r) {
+      var rn = renamed(r), code = rn ? clean(r.name) : clean(r.code || r.name), name = rn ? clean(r.name) : clean(r.full || r.code || r.name);
+      add({ code: code, name: name, price: num(r.price), category: r.cat || 'อื่นๆ', sub: r.sub || '', pk: r.key });
+    });
+    list.forEach(function (r) { /* ชื่อเดิมของสินค้าที่แก้ชื่อ */
+      if (!renamed(r)) return; var main = out.find(function (x) { return x.pk === r.key && !x.alias; }); if (!main) return;
+      [r.code, r.orig].forEach(function (old) { if (old && sk(old) !== sk(main.code)) add({ code: clean(old), name: main.name, price: main.price, category: main.category, sub: main.sub, pk: r.key, alias: true }); });
+    });
+    rs.forEach(function (r) { /* ชื่อที่ผสานเข้าสินค้าอื่น */
+      if (!r.mergedInto) return; var f = finalOf(r, m); if (!f) return;
+      var main = out.find(function (x) { return x.pk === f.key && !x.alias; }); if (!main) return;
+      [r.code, r.name, r.orig].forEach(function (old) { if (old && sk(old) !== sk(main.code)) add({ code: clean(old), name: main.name, price: main.price, category: main.category, sub: main.sub, pk: f.key, alias: true }); });
+    });
+    return out;
+  }
+  /* รวมแถวค่ากล่อง/ค่าส่งจากตารางปัจจุบัน + แถวสินค้าจากฐานข้อมูล · ไม่ปลอดภัย (ข้อมูลยังไม่มา) → null */
+  function compose(cur, rs, force) {
+    cur = Array.isArray(cur) ? cur : []; rs = rs || recs();
+    var prod = rows(rs), curProd = cur.filter(function (p) { return p && !isFee(p) && !p.alias; }).length, newProd = prod.filter(function (x) { return !x.alias; }).length;
+    if (!force && (!rs.length || (curProd >= 20 && newProd < curProd * 0.5))) return null;
+    return cur.filter(function (p) { return p && isFee(p); }).concat(prod);
+  }
+  function mirror(force) {
+    if (!force && !master()) return { ok: false, reason: 'off' };
+    var cur = rd(V4, []), next = compose(cur, null, force);
+    if (!next) return { ok: false, reason: 'unsafe' };
+    var a = JSON.stringify(cur), b = JSON.stringify(next);
+    if (a === b) return { ok: true, changed: false, rows: next };
+    try { localStorage.setItem(V4, b); } catch (e) { return { ok: false, reason: 'quota' }; }
+    try { window.dispatchEvent(new CustomEvent('prodkit:mirror')); } catch (e) {}
+    return { ok: true, changed: true, rows: next };
+  }
+  /* ชื่อ → key สินค้า (ชื่อ/รหัส/ชื่อเต็ม/ชื่อเดิม/ที่ผสาน + แถวตารางราคา) */
+  var _ix = null, _ixSig = '';
+  function index() {
+    var sig = (localStorage.getItem(PR) || '').length + ':' + (localStorage.getItem(V4) || '').length;
+    if (_ix && _ixSig === sig) return _ix;
+    var rs = recs(), m = byKey(rs), ix = new Map();
+    var put = function (name, key) { var k = sk(name); if (k && !ix.has(k)) ix.set(k, key); };
+    rs.forEach(function (r) { var f = finalOf(r, m), key = f ? f.key : r.key; [r.name, r.key, r.code, r.full, r.orig].forEach(function (x) { put(x, key); }); });
+    (rd(V4, []) || []).forEach(function (p) { if (!p || isFee(p)) return; var key = p.pk || sk(p.code || p.name); put(p.code, key); put(p.name, key); });
+    _ix = ix; _ixSig = sig; return ix;
+  }
+  function keyOf(name) { var k = sk(name); if (!k) return ''; var v = index().get(k); if (!v) return k; var r = byKey(recs()).get(v), f = r ? finalOf(r, byKey(recs())) : null; return f ? f.key : v; }
+  function recOf(key) { return byKey(recs()).get(key) || null; }
+  function isHidden(name) { var r = recOf(keyOf(name)); return !!(r && r.hidden && !r.mergedInto); }
+  /* ตั้งราคา (ฐานข้อมูล) + ประวัติ + สำเนาไปตารางเก่า */
+  function setPrice(key, price, why, hint) {
+    price = Math.round(num(price) * 100) / 100; if (!(price > 0) || !key) return null;
+    var a = recs(), r = a.find(function (x) { return x.key === key; }), now = new Date().toISOString(), from = null;
+    if (!r) {
+      hint = hint || {}; var row = (rd(V4, []) || []).find(function (p) { return p && !isFee(p) && (p.pk === key || sk(p.code) === key); });
+      var nm = clean(hint.name || (row && row.code) || key);
+      r = { id: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'pk_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), key: key, name: nm, orig: nm, code: row ? clean(row.code) : (hint.code ? clean(hint.code) : nm), full: row ? clean(row.name) : '', cat: (row && row.category) || hint.cat || '', costs: [], createdAt: now };
+      a.push(r);
+    }
+    from = num(r.price) > 0 ? num(r.price) : null;
+    if (from === price) return { from: from, to: price, same: true };
+    r.price = price; r.tpHist = (r.tpHist || []).concat([{ at: now, from: from, to: price, why: why || '' }]).slice(-60); r.updatedAt = now;
+    if (r.hidden && !r.mergedInto) { /* ตั้งราคาให้สินค้าที่ลบไว้ = กลับมาใช้ */ r.hidden = false; }
+    try { localStorage.setItem(PR, JSON.stringify(a)); } catch (e) { return null; }
+    _ix = null; mirror(); return { from: from, to: price, name: r.name };
+  }
+  window.PRODKIT = { V4: V4, PR: PR, CT: CT, clean: clean, sk: sk, isFee: isFee, master: master, cats: cats, recs: recs, rows: rows, compose: compose, mirror: mirror, keyOf: keyOf, recOf: recOf, isHidden: isHidden, setPrice: setPrice, finalOf: finalOf };
+})();</script>
+<style>/* BILL-PRODDB v1 */
+.pdb-banner{background:#eef5ff;border:2px solid #2a5bd7;border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:14px;line-height:1.55;color:#1a2340}
+.pdb-banner a{color:#2a5bd7;font-weight:800}
+.pdb-ro input,.pdb-ro select{background:#f3f5f9!important;color:#6a7a91!important;pointer-events:none}
+</style>
+<script>/* BILL-PRODDB v1 · 6 ธ.ค. 2026 — ระบบบิลใช้ฐานข้อมูลสินค้า (ต้องมี PRODKIT ก่อน)
+   ทำงานเมื่อเปิดระบบราคาใหม่แล้ว · ไม่งั้นเหมือนเดิมทุกอย่าง
+   1) ทุกครั้งที่บิลจะเขียนตารางราคา (safeSet dp_v4): ค่ากล่อง/ค่าส่ง ตามที่บิลแก้ · แถวสินค้า = จากฐานข้อมูลเสมอ
+   2) loadP ไม่เติมสินค้า DEF ที่ลบไปแล้วกลับมา
+   3) วางข้อความ LINE (findEntry) / หมวด (getCatOf) อ่านสำเนาจากฐานข้อมูล รวมชื่อเดิม/ชื่อที่ผสาน (แถว alias)
+   4) ปุ่ม 🏷️ ตารางราคา → เปิดหน้าราคาสินค้า (ฐานข้อมูล) · หน้าตารางเดิมดูอย่างเดียว
+   5) ข้อมูลสินค้าเปลี่ยนจากแท็บ/เครื่องอื่น → โหลดตารางราคาใหม่ */
+(function () {
+  if (!window.PRODKIT || typeof window.safeSet !== 'function' || typeof window.loadP !== 'function') return;
+  var K = window.PRODKIT, KP = (typeof KPRICE !== 'undefined') ? KPRICE : 'dp_v4';
+  function on() { return K.master(); }
+  var _ss = window.safeSet;
+  window.safeSet = function (key, value) {
+    if (key === KP && on()) {
+      try { var inc = JSON.parse(value), next = K.compose(inc); if (next) { value = JSON.stringify(next); prices = next; } } catch (e) {}
+    }
+    return _ss.call(this, key, value);
+  };
+  function compose() {
+    if (!on()) return;
+    try {
+      var cur = JSON.parse(localStorage.getItem(KP) || 'null'); if (!Array.isArray(cur)) return;
+      var next = K.compose(cur); if (!next) return;
+      if (JSON.stringify(next) !== JSON.stringify(cur)) _ss(KP, JSON.stringify(next));
+      prices = next;
+    } catch (e) { if (window.console) console.warn('bill-proddb', e); }
+  }
+  var _lp = window.loadP;
+  window.loadP = function () { var r = _lp.apply(this, arguments); compose(); return r; };
+  function linkPrice() { return (window.DSYNC_LINKS && window.DSYNC_LINKS.price) || 'price.html'; }
+  function navFix() {
+    var nb = document.getElementById('nb-pri'); if (!nb) return;
+    if (on()) { nb.textContent = '🏷️ ราคาสินค้า ↗'; nb.title = 'ราคา/ชื่อ/หมวดสินค้า แก้ที่ฐานข้อมูลสินค้า'; nb.onclick = function () { location.href = linkPrice() + '#db'; }; }
+  }
+  function pageFix() {
+    var pg = document.getElementById('pg-pri'); if (!pg) return;
+    var old = pg.querySelector('.pdb-banner'); if (old) old.parentNode.removeChild(old);
+    pg.classList.toggle('pdb-ro', on());
+    if (!on()) return;
+    var b = document.createElement('div'); b.className = 'pdb-banner';
+    b.innerHTML = '🚀 <b>ใช้ระบบราคาใหม่แล้ว</b> — ราคา ชื่อ และหมวดสินค้า แก้ที่ <a href="' + linkPrice() + '#db">ฐานข้อมูลสินค้า (หน้าราคาสินค้า)</a> · ตารางนี้สร้างให้อัตโนมัติ ดูอย่างเดียว · ค่ากล่อง/ค่าส่ง แก้ได้ที่ฐานข้อมูลสินค้า → 💲';
+    pg.insertBefore(b, pg.firstChild);
+  }
+  if (typeof window.renderTable === 'function') { var _rt = window.renderTable; window.renderTable = function () { var r = _rt.apply(this, arguments); try { pageFix(); } catch (e) {} return r; }; }
+  function reload() { try { loadP(); if (typeof window._catCache === 'object' && window._catCache) { for (var k in window._catCache) delete window._catCache[k]; } } catch (e) {} navFix(); pageFix(); }
+  window.addEventListener('storage', function (e) { if (e.key === KP || e.key === K.PR || e.key === K.CT) reload(); });
+  window.addEventListener('dsync:remote', function (e) { var ks = (e.detail && e.detail.keys) || []; if (ks.indexOf(K.PR) >= 0 || ks.indexOf(K.CT) >= 0) reload(); });
+  compose(); navFix(); pageFix();
+  window.BILL_PRODDB = { reload: reload, on: on };
 })();
 </script>
 </body>
