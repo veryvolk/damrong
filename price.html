@@ -456,7 +456,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     'dp_commstart_v1': { type: 'raw' }
   };
   KEYS[POS_KEY] = { type: 'pos' };
-  /* หน้าราคาสินค้า */ KEYS['dp_pricemap_v1'] = { type: 'whole' }; KEYS['dp_products_v1'] = { type: 'array', idf: 'id' }; KEYS['dp_prodcat_v1'] = { type: 'whole' };
+  /* หน้าราคาสินค้า */ KEYS['dp_pricemap_v1'] = { type: 'whole' }; KEYS['dp_products_v1'] = { type: 'array', idf: 'id' }; KEYS['dp_prodcat_v1'] = { type: 'whole' }; /* PRODKIT */ KEYS['dp_products_v1'] = { type: 'array', idf: 'id' }; KEYS['dp_prodcat_v1'] = { type: 'whole' };
   /* POS แก้ราคา → เก็บประวัติตารางราคาในฐานข้อมูลสินค้า (store เดียวกับหน้าราคาสินค้า) */
   if (APP === 'pos') KEYS['dp_products_v1'] = { type: 'array', idf: 'id' };
   function keyOfStore(store) { return store.indexOf('pos.') === 0 ? POS_KEY : store; }
@@ -950,7 +950,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 })();
 
 </script>
-<script>/* PRODKIT v1 · 6 ธ.ค. 2026 — ฐานข้อมูลสินค้า (dp_products_v1) = ข้อมูลหลัก · ตารางราคาเก่า (dp_v4) = สำเนาที่สร้างให้อัตโนมัติ
+<script>/* PRODKIT v1.1 · 6 ธ.ค. 2026 — ฐานข้อมูลสินค้า (dp_products_v1) = ข้อมูลหลัก · ตารางราคาเก่า (dp_v4) = สำเนาที่สร้างให้อัตโนมัติ
    ใช้ร่วมกัน: หน้าราคาสินค้า · POS · ระบบบิล
    - เปิดใช้เมื่อ dp_prodcat_v1.master.on = true (ตั้งตอน "เริ่มใช้ระบบราคาใหม่" ในหน้าราคา)
    - แถวสินค้าใน dp_v4 สร้างจาก record ที่ยังใช้อยู่ (ไม่ลบ/ไม่ผสาน, มีราคา หรือมาจากตารางเดิม)
@@ -965,7 +965,11 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   function clean(t) { return String(t == null ? '' : t).normalize('NFKC').replace(ZW, '').replace(/ํา/g, 'ำ').replace(/\s+/g, ' ').trim(); }
   function sk(t) { return clean(t).toLocaleLowerCase('th').replace(/[‐‑‒–—−]/g, '-').replace(/\s+/g, ''); }
   function num(x) { var v = Number(String(x == null ? '' : x).replace(/,/g, '')); return isFinite(v) ? v : 0; }
-  function isFee(p) { if (!p) return true; var t = String(p.code || p.name || ''); return p.category === 'ค่าส่ง' || p.category === 'กล่อง' || /ค่าส่ง|ค่าขนส่ง|ขนส่ง|กล่อง|ส่วนลด/.test(t); }
+  /* ค่ากล่อง/ค่าส่ง ดูจาก "รหัส" (ระบบบิลตั้งหมวด กล่อง ให้สินค้าที่ชื่อเต็มมีคำว่ากล่องด้วย เช่น ปลาไข่แพ็ค…กล่อง — ไม่นับเป็นค่ากล่อง) */
+  function isFee(p) { if (!p) return true; var t = String(p.code || p.name || ''); return p.category === 'ค่าส่ง' || /ค่าส่ง|ค่าขนส่ง|ขนส่ง|กล่อง|ส่วนลด/.test(t); }
+  /* เทียบแบบไม่สนลำดับคีย์ (ระบบกลางเก็บคีย์เรียงตามตัวอักษร) */
+  function canon(v) { return JSON.stringify(v, function (k, x) { if (x && typeof x === 'object' && !Array.isArray(x)) { var o = {}; Object.keys(x).sort().forEach(function (kk) { o[kk] = x[kk]; }); return o; } return x; }); }
+  function same(a, b) { return canon(a) === canon(b); }
   function cats() { var c = rd(CT, null); return c && Array.isArray(c.cats) ? c.cats : null; }
   function master() { var c = rd(CT, null); return !!(c && c.master && c.master.on); }
   function recs() { var a = rd(PR, []); return Array.isArray(a) ? a.filter(function (r) { return r && r.id && r.key; }) : []; }
@@ -982,16 +986,16 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     var add = function (row) { var k = sk(row.code); if (!k || seen.has(k)) return; seen.add(k); out.push(row); };
     list.forEach(function (r) {
       var rn = renamed(r), code = rn ? clean(r.name) : clean(r.code || r.name), name = rn ? clean(r.name) : clean(r.full || r.code || r.name);
-      add({ code: code, name: name, price: num(r.price), category: r.cat || 'อื่นๆ', sub: r.sub || '', pk: r.key });
+      add({ category: r.cat || 'อื่นๆ', code: code, name: name, pk: r.key, price: num(r.price), sub: r.sub || '' });
     });
     list.forEach(function (r) { /* ชื่อเดิมของสินค้าที่แก้ชื่อ */
       if (!renamed(r)) return; var main = out.find(function (x) { return x.pk === r.key && !x.alias; }); if (!main) return;
-      [r.code, r.orig].forEach(function (old) { if (old && sk(old) !== sk(main.code)) add({ code: clean(old), name: main.name, price: main.price, category: main.category, sub: main.sub, pk: r.key, alias: true }); });
+      [r.code, r.orig].forEach(function (old) { if (old && sk(old) !== sk(main.code)) add({ alias: true, category: main.category, code: clean(old), name: main.name, pk: r.key, price: main.price, sub: main.sub }); });
     });
     rs.forEach(function (r) { /* ชื่อที่ผสานเข้าสินค้าอื่น */
       if (!r.mergedInto) return; var f = finalOf(r, m); if (!f) return;
       var main = out.find(function (x) { return x.pk === f.key && !x.alias; }); if (!main) return;
-      [r.code, r.name, r.orig].forEach(function (old) { if (old && sk(old) !== sk(main.code)) add({ code: clean(old), name: main.name, price: main.price, category: main.category, sub: main.sub, pk: f.key, alias: true }); });
+      [r.code, r.name, r.orig].forEach(function (old) { if (old && sk(old) !== sk(main.code)) add({ alias: true, category: main.category, code: clean(old), name: main.name, pk: f.key, price: main.price, sub: main.sub }); });
     });
     return out;
   }
@@ -1000,15 +1004,15 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     cur = Array.isArray(cur) ? cur : []; rs = rs || recs();
     var prod = rows(rs), curProd = cur.filter(function (p) { return p && !isFee(p) && !p.alias; }).length, newProd = prod.filter(function (x) { return !x.alias; }).length;
     if (!force && (!rs.length || (curProd >= 20 && newProd < curProd * 0.5))) return null;
-    return cur.filter(function (p) { return p && isFee(p); }).concat(prod);
+    var pc = new Set(prod.map(function (x) { return sk(x.code); }));
+    return cur.filter(function (p) { return p && isFee(p) && !pc.has(sk(p.code || p.name)); }).concat(prod);
   }
   function mirror(force) {
     if (!force && !master()) return { ok: false, reason: 'off' };
     var cur = rd(V4, []), next = compose(cur, null, force);
     if (!next) return { ok: false, reason: 'unsafe' };
-    var a = JSON.stringify(cur), b = JSON.stringify(next);
-    if (a === b) return { ok: true, changed: false, rows: next };
-    try { localStorage.setItem(V4, b); } catch (e) { return { ok: false, reason: 'quota' }; }
+    if (same(cur, next)) return { ok: true, changed: false, rows: cur };
+    try { localStorage.setItem(V4, JSON.stringify(next)); } catch (e) { return { ok: false, reason: 'quota' }; }
     try { window.dispatchEvent(new CustomEvent('prodkit:mirror')); } catch (e) {}
     return { ok: true, changed: true, rows: next };
   }
@@ -1043,7 +1047,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     try { localStorage.setItem(PR, JSON.stringify(a)); } catch (e) { return null; }
     _ix = null; mirror(); return { from: from, to: price, name: r.name };
   }
-  window.PRODKIT = { V4: V4, PR: PR, CT: CT, clean: clean, sk: sk, isFee: isFee, master: master, cats: cats, recs: recs, rows: rows, compose: compose, mirror: mirror, keyOf: keyOf, recOf: recOf, isHidden: isHidden, setPrice: setPrice, finalOf: finalOf };
+  window.PRODKIT = { same: same, V4: V4, PR: PR, CT: CT, clean: clean, sk: sk, isFee: isFee, master: master, cats: cats, recs: recs, rows: rows, compose: compose, mirror: mirror, keyOf: keyOf, recOf: recOf, isHidden: isHidden, setPrice: setPrice, finalOf: finalOf };
 })();
 </script>
 </head>
