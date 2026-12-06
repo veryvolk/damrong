@@ -319,6 +319,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     'dp_commstart_v1': { type: 'raw' }
   };
   KEYS[POS_KEY] = { type: 'pos' };
+  /* POS แก้ราคา → เก็บประวัติตารางราคาในฐานข้อมูลสินค้า (store เดียวกับหน้าราคาสินค้า) */
+  if (APP === 'pos') KEYS['dp_products_v1'] = { type: 'array', idf: 'id' };
   function keyOfStore(store) { return store.indexOf('pos.') === 0 ? POS_KEY : store; }
   function isMapped(k) { return Object.prototype.hasOwnProperty.call(KEYS, k); }
 
@@ -1248,7 +1250,8 @@ function invFindEntry(line){const prices=INV.prices,s=String(line).replace(/\s+/
   if(cSize&&pSize){if(cSize===pSize)score=100+code.length;else continue}else if(!cSize&&pSize){if(t2&&t2===pSize.toLowerCase())score=80+code.length;else if(!t2)score=10;else continue}else if(cSize&&!pSize)continue;else{if(t2&&pMain.indexOf(t2)<0)continue;score=50+code.length}
   if(score>bs){bm=p;bs=score}}return bm}
 // ราคาที่ใบส่งของจะใช้กับสินค้านี้: {e, fuzzy}
-function invPrice(name,qty){if(!name)return{e:null};const k=skuKey(name),f=invFindEntry(String(name).trim()+' '+(n(qty)||1));if(f)return{e:f,fuzzy:skuKey(f.code)!==k&&skuKey(f.name)!==k};const e=INV.priceByKey.get(k);return{e:e||null,fuzzy:false}}
+// V7.21: จับเฉพาะชื่อตรงตัว (เหมือนบิลจาก POS v137.14) — ไม่เดาชื่อใกล้เคียง เพราะได้ราคาของสินค้าผิดตัว
+function invPrice(name,qty){if(!name)return{e:null};const e=INV.priceByKey.get(skuKey(name));return{e:e||null,fuzzy:false}}
 const isFeeItem=name=>{const k=skuKey(name);return k.startsWith('กล่อง')||k.includes('ค่าส่ง')||k.includes('กล่องโฟม')};
 // สินค้าในตารางราคา (ไม่รวมค่ากล่อง/ค่าส่ง) ใช้เป็นตัวเลือกใน POS
 function priceCatalog(){const seen=new Set(),out=[];INV.prices.forEach(p=>{if(p.category==='ค่าส่ง')return;const code=String(p.code||p.name).trim();if(!code||isFeeItem(code))return;const k=skuKey(code);if(seen.has(k))return;seen.add(k);out.push({code,name:String(p.name||code).trim(),price:n(p.price)})});return out}
@@ -1483,6 +1486,25 @@ function renderPurchaseSummary(){const el=$('pSumView');if(!el||pTab!=='sum')ret
 window.renderPurchaseSummary=renderPurchaseSummary;
 renderPurchase=(f=>function(){f.apply(this,arguments);renderPurchaseSummary()})(renderPurchase);
 
+
+// ══════════ V7.21 · แก้ราคาใน POS → อัปเดตตารางราคา (dp_v4) ด้วย · ประวัติใน dp_products_v1.tpHist (เหมือนหน้าราคาสินค้า) ══════════
+function syncTablePrices(lines){let arr;try{arr=JSON.parse(localStorage.getItem('dp_v4')||'null')}catch(e){arr=null}if(!Array.isArray(arr))return [];
+ const changed=[],seen=new Set();
+ lines.forEach(x=>{if(!x||x.priceSrc!=='manual')return;const nm=String(x.name||'').trim(),pr=num(n(x.price));if(!nm||!(pr>0))return;const k=skuKey(nm);if(seen.has(k))return;seen.add(k);
+  const ok=p=>p&&(p.code||p.name)&&p.category!=='ค่าส่ง'&&!/กล่อง|ค่าส่ง/.test(String(p.code||p.name));
+  // จับเหมือนบิล: รหัส (code) ตรงก่อน · ไม่มีค่อยดูชื่อ (เอาตัวแรกตัวเดียว — ชื่อเดียวกันอาจเป็นคนละรหัส เช่น กล้วยลอก 00 กับ ลอก 00)
+  let hits=arr.filter(p=>ok(p)&&skuKey(p.code||'')===k);if(!hits.length){const h=arr.find(p=>ok(p)&&skuKey(p.name||'')===k);hits=h?[h]:[]}
+  if(!hits.length){if(/กล่อง|ค่าส่ง/.test(nm))return;arr.push({code:nm,name:nm,price:pr,category:posCatOf(nm)});changed.push({key:k,name:nm,from:null,to:pr,added:true});return}
+  if(hits.every(p=>num(n(p.price))===pr))return;const from=n(hits[0].price)||null;hits.forEach(p=>{p.price=pr});changed.push({key:skuKey(String(hits[0].code||hits[0].name).trim()),name:String(hits[0].code||hits[0].name).trim(),from,to:pr})});
+ if(!changed.length)return [];
+ try{localStorage.setItem('dp_v4',JSON.stringify(arr))}catch(e){return []}
+ try{let recs=JSON.parse(localStorage.getItem('dp_products_v1')||'[]');if(!Array.isArray(recs))recs=[];const now=new Date().toISOString();
+  changed.forEach(c=>{let r=recs.find(x=>x&&x.key===c.key);if(!r){r={id:'pos'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),key:c.key,name:c.name,orig:c.name,costs:[],createdAt:now};recs.push(r)}
+   r.tpHist=(r.tpHist||[]).concat([{at:now,from:c.from,to:c.to,why:'แก้ราคาใน POS'}]).slice(-60);r.updatedAt=now});
+  localStorage.setItem('dp_products_v1',JSON.stringify(recs))}catch(e){}
+ loadInvoice();return changed}
+function tableMsg(ch){if(!ch.length)return '';return ' · ตารางราคา: '+ch.slice(0,3).map(c=>c.name+' '+(c.from!=null?money(c.from)+' → ':'')+money(c.to)+(c.added?' (เพิ่มใหม่)':'')).join(', ')+(ch.length>3?` +${ch.length-3}`:'')}
+
 function runFixNames(){const go=()=>{try{runAliasFix();fixNamesOnce();renderAll();if(duplicateGroups().length&&!sessionStorage.getItem('mg_shown')){sessionStorage.setItem('mg_shown','1');setTimeout(()=>openMergeDialog(true),1500)}}catch(e){console.error(e)}};if(!window.DSYNC)return go();let n=0;const tick=()=>{const s=DSYNC.status();if(s.ready&&!s.pushing&&s.status&&s.status.s==='ok')return DSYNC.whenIdle(go);if(++n<120)setTimeout(tick,1000)};setTimeout(tick,1500)}
 window.toggleDoneQueue=()=>{showDoneQueue=!showDoneQueue;renderBoxQueue()};
 Object.defineProperty(window,'showDoneQueue',{get:()=>showDoneQueue,set:v=>{showDoneQueue=v},configurable:true});
@@ -1557,7 +1579,7 @@ function syncTiles(){const inCart=new Map();collectPosLines().forEach(x=>{if(x.n
 // V7.3: ราคาต่อหน่วย = ราคาที่ขายให้ลูกค้ารายนี้ครั้งก่อน (จากบิลจริง) → ถ้าไม่เคยขาย ใช้ตารางราคา · แก้เองได้
 function lastSalePrice(custName,name){if(!custName||!name)return null;const list=billsForName(custName);const k=skuKey(name),e=invPrice(name).e,ek=e?skuKey(e.name||e.code):'',ck=e?skuKey(e.code):'';for(const b of list){for(const it of (b.items||[])){const ik=skuKey(it.name);if(!(n(it.price)>0))continue;if(ik===k||(ek&&ik===ek)||(ck&&ik===ck)||skuKey(INV.nameToCode.get(ik)||'')===k)return{price:n(it.price),date:b.date}}}return null}
 function defaultPrice(name){const c=getCustomer(selectedCustomer);const ls=lastSalePrice(c?.name,name);if(ls)return{price:ls.price,src:'last',date:ls.date};const e=invPrice(name).e;if(e&&n(e.price)>0)return{price:n(e.price),src:'table'};return{price:'',src:'none'}}
-function priceCaption(src,date){return({last:'ราคาขายครั้งก่อน'+(date?' '+dmyShort(date):''),table:'ราคาจากตารางราคา',manual:'✎ แก้ราคาเอง',none:'ยังไม่มีราคา — ใส่ได้'})[src]||''}
+function priceCaption(src,date){return({last:'ราคาขายครั้งก่อน'+(date?' '+dmyShort(date):''),table:'ราคาจากตารางราคา',manual:'✎ แก้ราคาเอง · ยืนยันออเดอร์แล้วตารางราคาจะเปลี่ยนตาม',none:'ยังไม่มีราคา — ใส่ได้'})[src]||''}
 // เติมราคาให้บรรทัดที่ยังไม่ได้แก้ราคาเอง (ตอนเปลี่ยนชื่อสินค้า/เปลี่ยนลูกค้า)
 function refreshAutoPrices(){$('posItems').querySelectorAll('.productrow').forEach(row=>{if(row.dataset.src==='manual')return;const nm=row.querySelector('.itemProdName').value.trim();const d=nm?defaultPrice(nm):{price:'',src:'none'};row.querySelector('.itemPrice').value=d.price===''?'':String(d.price);row.dataset.src=nm?d.src:'none';row.dataset.date=d.date||''});updatePosTotal()}
 function skuOptions(){const seen=new Set(),opts=[];priceCatalog().forEach(p=>{const k=skuKey(p.code);if(seen.has(k))return;seen.add(k);opts.push(`<option value="${esc(p.code)}" label="${esc((p.name!==p.code?p.name+' · ':'')+(p.price?money(p.price):'ยังไม่มีราคา'))}"></option>`)});db.products.slice().sort((a,b)=>a.name.localeCompare(b.name,'th')).forEach(p=>{const k=skuKey(p.name);if(seen.has(k))return;seen.add(k);opts.push(`<option value="${esc(p.name)}" label="ไม่มีในตารางราคา"></option>`)});return opts.join('')}
@@ -1618,9 +1640,10 @@ function savePos(confirmed){
  else{db.orders.push({id:id(),customerId:cid,date:dt,items,transport:$('orderTransport').value.trim(),note:$('orderNote').value.trim(),confirmed,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()})}
  const adjusted=applyOrderDeltas(keys,__before);const reopened=revalidatePlans(keys);
  if(!store())return;
+ const tch=confirmed?syncTablePrices(raw):[];
  const learned=[...fresh.values()].filter(nm=>!INV.priceByKey.has(skuKey(nm))).length;
  const extra=(learned?` · จำสินค้าใหม่ ${learned} รายการ`:'')+(adjusted?' · ปรับของในหน้ากล่องให้แล้ว → ต้องยืนยันหน้ากล่องอีกครั้ง':(reopened?' · ออเดอร์ต่างจากหน้ากล่องที่ยืนยันแล้ว (บิลยึดตามกล่อง)':''));
- toast((confirmed?'ยืนยันออเดอร์แล้ว → ขั้นต่อไป: จัดหน้ากล่อง':'บันทึกร่างแล้ว (ยังไม่รวมยอดจัดซื้อ)')+extra);
+ toast((confirmed?'ยืนยันออเดอร์แล้ว → ขั้นต่อไป: จัดหน้ากล่อง':'บันทึกร่างแล้ว (ยังไม่รวมยอดจัดซื้อ)')+extra+tableMsg(tch));
  resetPos();renderAll();
  const cname=getCustomer(cid)?.name||'';
  $('afterConfirm').innerHTML=confirmed?`<div class="box-bill ready" style="margin-top:14px">✓ ยืนยันออเดอร์ ${esc(cname)} แล้ว — ขั้นต่อไปก่อนออกบิล:<div style="margin-top:8px"><button type="button" class="btn" onclick="gotoBox('${esc(dt)}','${esc(cid)}')">📦 จัดหน้ากล่องของ ${esc(cname)} เลย</button></div></div>`:`<div class="box-bill box" style="margin-top:14px">บันทึกร่างของ ${esc(cname)} แล้ว — ยังไม่ส่งไปออกบิล ต้องกด “✓ ตรวจแล้ว ยืนยันออเดอร์” ก่อน</div>`;
