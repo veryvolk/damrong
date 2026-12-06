@@ -128,6 +128,9 @@ table.sub{width:100%;border-collapse:collapse;font-size:14px}
 #dbSrcN{opacity:.7}
 .panel.mb{border:2px solid #2367c6;background:#f4f8ff}
 .pe.fee{width:90px}
+.pe.ce{width:88px;border-color:#e3c27e;background:#fffaf0}.pe.ce:focus{border-color:#c47a00;box-shadow:0 0 0 3px rgba(196,122,0,.15)}
+.pe.tpe{width:88px}
+td .pe+.small{margin-top:3px;line-height:1.35}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#14243e;color:#fff;padding:11px 18px;border-radius:12px;font-weight:600;z-index:60;box-shadow:0 10px 30px rgba(0,0,0,.25);max-width:92vw}
 @media(max-width:760px){
   main{padding:10px}
@@ -1410,8 +1413,8 @@ function renderToday() {
   $('tSubs').innerHTML = subsHtml;
   var vis = rows.filter(function (r) { return (S.cat === 'all' || r.cat === S.cat) && (S.sub === '*' || r.sub === S.sub); });
   if (!rows.length) { $('tBody').innerHTML = '<div class="panel"><div class="empty">' + thDate(day, true) + ' ยังไม่มีออเดอร์ใน POS</div></div>'; return; }
-  var editable = rows.some(function (r) { return !r.billed; });
-  $('tBody').innerHTML = (editable ? '<p class="hint" style="margin:0 0 10px">✎ แก้ราคาในช่องได้เฉพาะออเดอร์ที่ยังไม่ออกบิล → บันทึกลงออเดอร์ใน POS ทันที (ตอนสร้างบิลจะใช้ราคานี้ · ออเดอร์ร่างต้องยืนยันใน POS ก่อน) และอัปเดตราคาตั้งในฐานข้อมูลสินค้าเป็นราคาล่าสุดที่แก้</p>' : '') +
+  var editable = true;
+  $('tBody').innerHTML = (editable ? '<p class="hint" style="margin:0 0 10px">✎ แก้ราคาในช่องได้เฉพาะออเดอร์ที่ยังไม่ออกบิล → บันทึกลงออเดอร์ใน POS ทันที (ตอนสร้างบิลจะใช้ราคานี้ · ออเดอร์ร่างต้องยืนยันใน POS ก่อน) และอัปเดตราคาตั้งในฐานข้อมูลสินค้าเป็นราคาล่าสุดที่แก้ · ช่องต้นทุน ✎ = ต้นทุนของวันนี้ บันทึกลงฐานข้อมูลสินค้า (ใช้ต่อไปจนกว่าจะแก้ · ย้อนได้ในฐานข้อมูล)</p>' : '') +
     (S.view === 'cust' ? todayByCust(vis) : S.view === 'sup' ? todayBySup(vis) : todayByProd(vis));
 }
 function kpi(v, l) { return '<div class="kpi"><div class="kv">' + v + '</div><div class="kl">' + l + '</div></div>'; }
@@ -1439,18 +1442,17 @@ function prodTable(rows, scope, opt) {
   var by = new Map(); rows.forEach(function (r) { if (!by.has(r.key)) by.set(r.key, []); by.get(r.key).push(r); });
   var keys = Array.from(by.keys()).sort(function (a, b) { var x = by.get(a)[0], y = by.get(b)[0]; return (opt.byCat ? CATS.indexOf(x.cat) - CATS.indexOf(y.cat) : 0) || subRank(x) - subRank(y) || x.name.localeCompare(y.name, 'th'); });
   var hasSub = !opt.byCat && keys.some(function (k) { return by.get(k)[0].sub; }), lastSub = null;
-  var cols = opt.cost ? 6 : 5;
-  return '<div class="tw"><table class="pt"><thead><tr><th>สินค้า</th><th class="r">กก.</th><th class="r">ราคาขายวันนี้</th>' + (opt.cost ? '<th class="r hm">ทุน (รับของ)</th>' : '') + '<th class="r hm">ราคาตั้ง</th><th class="r">ลูกค้า</th></tr></thead><tbody>' +
+  var cols = 5;
+  return '<div class="tw"><table class="pt"><thead><tr><th>สินค้า</th><th class="r">กก.</th><th class="r">ราคาขายวันนี้</th><th class="r">ต้นทุน ✎</th><th class="r">ลูกค้า</th></tr></thead><tbody>' +
     keys.map(function (k) {
       var a = by.get(k), ps = a.filter(function (r) { return r.price != null && r.how !== 'table'; }).map(function (r) { return r.price; });
       var mn = ps.length ? Math.min.apply(null, ps) : null, mx = ps.length ? Math.max.apply(null, ps) : null, tp = tablePrice(k), oid = scope + ':' + k, open = !!S.open[oid];
       var sh = ''; if (hasSub && a[0].sub !== lastSub) { lastSub = a[0].sub; sh = '<tr class="subhead"><td colspan="' + cols + '">' + (lastSub ? esc(lastSub) : '<span class="muted">ยังไม่ระบุหมวดย่อย</span>') + ' <span class="muted">' + keys.filter(function (z) { return by.get(z)[0].sub === lastSub; }).length + '</span></td></tr>'; }
       var nEdit = a.filter(function (r) { return !r.billed; }).length;
       var rng = mn == null ? '<span class="tag wait">ยังไม่ใส่ราคา</span>' : '<b class="price">' + money(mn) + (mx !== mn ? ' – ' + money(mx).slice(1) : '') + '</b>';
-      var cost = opt.cost ? recvCost(opt.sid, a[0].pid, a[0].name, S.day) : null;
+      var cost = opt.cost ? recvCost(opt.sid, a[0].pid, a[0].name, S.day) : null, rec = D.precByKey.get(k) || null;
       var h = sh + '<tr class="main' + (open ? ' open' : '') + '" data-open="' + esc(oid) + '"><td><span class="caret">›</span> ' + (opt.byCat ? CAT_ICON[a[0].cat] + ' ' : '') + '<b>' + esc(a[0].name) + '</b>' + (opt.byCat && a[0].sub ? ' <span class="tag mu">' + esc(a[0].sub) + '</span>' : '') + '</td><td class="r">' + num(a.reduce(function (s, r) { return s + r.qty; }, 0)) + '</td><td class="r">' + rng + '</td>' +
-        (opt.cost ? '<td class="r hm">' + (cost != null ? money(cost) + (mn != null && cost >= mn ? ' <span class="tag bad">ทุน ≥ ขาย</span>' : '') : '<span class="muted">–</span>') + '</td>' : '') +
-        '<td class="r hm muted">' + (tp != null ? money(tp) : '–') + '</td><td class="r">' + new Set(a.map(function (r) { return r.cid; })).size + ' ราย</td></tr>';
+        '<td class="r cc-cost">' + costCell(k, rec, S.day, mn != null ? mn : tp, cost) + '</td><td class="r">' + new Set(a.map(function (r) { return r.cid; })).size + ' ราย</td></tr>';
       if (open) h += '<tr class="det"><td colspan="' + cols + '"><table class="sub"><thead><tr><th>ลูกค้า</th><th class="r">กก.</th><th class="r">ราคา</th><th class="r">ครั้งก่อนของลูกค้านี้</th><th class="hm">สถานะ</th></tr></thead><tbody>' +
         a.slice().sort(function (x, y) { return x.cname.localeCompare(y.cname, 'th'); }).map(function (r) {
           return '<tr><td><a class="lnk" data-hcust="' + esc(r.cid) + '">' + esc(r.cname) + '</a></td><td class="r">' + num(r.qty) + '</td><td class="r">' + priceCell(r) + '</td><td class="r">' + prevCell(r) + '</td><td class="hm">' + statusTag(r) + '</td></tr>';
@@ -1521,6 +1523,58 @@ function updateTablePrice(key, price, why) {
   if (!r) { var nm = (D.canonNames && D.canonNames.get(key)) || clean(hit[0].code || hit[0].name); r = { id: uid(), key: key, name: nm, orig: nm, costs: [], createdAt: now }; recs.push(r); }
   r.tpHist = (r.tpHist || []).concat([{ at: now, from: from, to: price, why: why || '' }]).slice(-60); r.updatedAt = now; wr(K_PROD, recs);
   return { from: from, to: price, codes: changed.map(function (p) { return p.code; }) };
+}
+/* ── ต้นทุน: costs[{from(วันที่), cost, at}] ใช้ค่าล่าสุดที่ from ≤ วันนั้น · ทุกการแก้เก็บ log ไว้ใน cHist[{at, d, prev, to, why}] → กดย้อนได้
+   ไม่แตะบิลเก่า (dp_hist_v1) / ออเดอร์ POS / ยอดหนี้ — ต้นทุนอยู่ในฐานข้อมูลสินค้าเท่านั้น ── */
+function recFor(a, key) {
+  var r = a.find(function (x) { return x.key === key; }), now = new Date().toISOString();
+  if (!r) { var cn = (D.pdb || []).find(function (x) { return x.key === key; }), nm = cn ? cn.name : (D.canonNames && D.canonNames.get(key)) || (D.names && (D.names.get(key) || {}).raw) || key; r = { id: uid(), key: key, name: nm, orig: nm, cat: cn ? cn.cat : catOf(key, nm), costs: [], createdAt: now }; a.push(r); }
+  return r;
+}
+function setCost(key, date, cost, why) {
+  date = date || todayISO(); var a = getRecs(), r = recFor(a, key), now = new Date().toISOString();
+  r.costs = Array.isArray(r.costs) ? r.costs : [];
+  var old = r.costs.find(function (c) { return c.from === date; }), eff = costNow(r, date);
+  if (cost == null) { if (!old) return { same: true }; r.costs = r.costs.filter(function (c) { return c !== old; }); }
+  else {
+    if (eff && n(eff.cost) === cost) return { same: true, cost: cost };
+    r.costs = r.costs.filter(function (c) { return c.from !== date; }); r.costs.push({ from: date, cost: cost, at: now });
+  }
+  r.cHist = (r.cHist || []).concat([{ at: now, d: date, prev: old ? n(old.cost) : null, was: eff ? n(eff.cost) : null, to: cost, why: why || '' }]).slice(-80);
+  r.updatedAt = now; if (r.hidden) r.hidden = false;
+  if (!wr(K_PROD, a)) return null;
+  return { from: eff ? n(eff.cost) : null, to: cost };
+}
+function undoCost(key, i) {
+  load(); var r = D.precByKey.get(key), h = r && r.cHist && r.cHist[i]; if (!h) return null;
+  return setCost(key, h.d, h.prev, 'ย้อนกลับ');
+}
+function undoPrice(key, i) {
+  load(); var r = D.precByKey.get(key), h = r && r.tpHist && r.tpHist[i]; if (!h || !(h.from > 0)) return null;
+  return updateTablePrice(key, r2(h.from), 'ย้อนกลับ');
+}
+/* ราคา/ต้นทุนเก่า (ไม่ซ้ำ ล่าสุดก่อน) ไว้โชว์ใต้ช่อง */
+function oldPrices(rec, cur) { var o = []; (rec && rec.tpHist ? rec.tpHist.slice().reverse() : []).forEach(function (h) { [h.to, h.from].forEach(function (v) { v = n(v); if (v > 0 && v !== cur && o.indexOf(v) < 0) o.push(v); }); }); return o.slice(0, 3); }
+function oldCosts(rec, d, cur) { var o = []; (rec && rec.costs ? rec.costs.filter(function (c) { return c.from <= (d || todayISO()); }).sort(function (a, b) { return b.from.localeCompare(a.from) || (b.at || '').localeCompare(a.at || ''); }) : []).forEach(function (c) { var v = n(c.cost); if (v > 0 && v !== cur && o.indexOf(v) < 0) o.push(v); }); return o.slice(0, 3); }
+function costCell(key, rec, d, sell, recv) {
+  var c = costNow(rec, d), v = c ? n(c.cost) : null, ol = oldCosts(rec, d, v);
+  return '<input class="pe ce" inputmode="decimal" data-ckey="' + esc(key) + '" data-cday="' + esc(d) + '" value="' + (v != null ? v : '') + '" placeholder="' + (recv != null ? recv : 'ทุน') + '" aria-label="ต้นทุน">' +
+    '<div class="small muted">' + (c ? (c.from === d ? '' : 'ตั้งแต่ ' + thDate(c.from)) + (sell != null ? (c.from === d ? '' : ' · ') + 'กำไร ' + marginTxt(sell, v) : '') : recv != null ? 'รับของ ' + money(recv) : '') +
+    (ol.length ? '<div>เดิม ' + ol.map(num).join(' · ') + '</div>' : '') + (v != null && sell != null && v >= sell ? ' <span class="tag bad">ทุน ≥ ขาย</span>' : '') + '</div>';
+}
+function onInlineChange(e) {
+  var t = e.target; if (!t.classList) return;
+  if (t.classList.contains('ce')) {
+    var p = parsePrice(t.value); if (!p.ok) { toast('ต้นทุนไม่ถูกต้อง'); t.focus(); t.select(); return; }
+    load(); var key = t.dataset.ckey, d = t.dataset.cday || todayISO(), cur = costNow(D.precByKey.get(key), d);
+    if (p.price == null && !(cur && cur.from === d)) { refresh(); return; }
+    var res = setCost(key, d, p.price, S && S.tab === 'today' ? 'ราคาขายวันนี้' : 'ฐานข้อมูลสินค้า'); if (!res) return;
+    refresh(); toast(res.same ? 'ต้นทุนเท่าเดิม' : p.price == null ? 'ลบต้นทุนวันที่ ' + thDate(d) + ' แล้ว' : '💾 ต้นทุน ' + (res.from != null ? money(res.from) + ' → ' : '') + money(p.price) + (d !== todayISO() ? ' (ตั้งแต่ ' + thDate(d) + ')' : ''));
+  } else if (t.classList.contains('tpe')) {
+    var q = parsePrice(t.value), k = t.dataset.pkey; if (!q.ok || q.price == null) { toast('ราคาไม่ถูกต้อง'); refresh(); return; }
+    load(); if (tablePrice(k) === q.price) { refresh(); return; }
+    var tp = updateTablePrice(k, q.price, 'แก้ในฐานข้อมูลสินค้า'); refresh(); toast(tp ? '💾 ราคาตั้ง' + tpMsg(tp).replace(' · ราคาตั้ง', '') : 'บันทึกไม่ได้');
+  }
 }
 function tpMsg(t) { return t && !t.same ? ' · ราคาตั้ง ' + (t.from != null ? money(t.from) + ' → ' : '') + money(t.to) : ''; }
 function parsePrice(v) { v = String(v == null ? '' : v).replace(/[฿,\s]/g, ''); if (v === '') return { ok: true, price: null }; var x = Number(v); return isFinite(x) && x > 0 && x < 100000 ? { ok: true, price: r2(x) } : { ok: false }; }
@@ -1641,7 +1695,7 @@ function renderDB() {
       if (DB.sort === 'name' && x.sub !== lastSub) { rows += '<tr class="subhead"><td colspan="7">' + (x.sub ? esc(x.sub) : '<span class="muted">ยังไม่ระบุหมวดย่อย</span>') + ' <span class="muted">' + a.filter(function (y) { return y.sub === x.sub; }).length + '</span></td></tr>'; lastSub = x.sub; }
       rows += dbRow(x);
     });
-    return '<div class="panel"><div class="chead"><span class="ci">' + CAT_ICON[cat] + '</span><h3>' + esc(cat) + '</h3><span class="muted">' + a.length + ' รายการ</span></div><div class="tw"><table class="pt"><thead><tr><th>สินค้า</th><th class="r hm">ราคาตั้ง</th><th class="r">ต้นทุน</th><th class="r">ขายล่าสุด</th><th class="hm">เปลี่ยนล่าสุด</th><th class="hm">Supplier</th><th class="r hm">ขาย 30 วัน</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>';
+    return '<div class="panel"><div class="chead"><span class="ci">' + CAT_ICON[cat] + '</span><h3>' + esc(cat) + '</h3><span class="muted">' + a.length + ' รายการ</span></div><div class="tw"><table class="pt"><thead><tr><th>สินค้า</th><th class="r">ราคาตั้ง ✎</th><th class="r">ต้นทุน ✎</th><th class="r">ขายล่าสุด</th><th class="hm">เปลี่ยนล่าสุด</th><th class="hm">Supplier</th><th class="r hm">ขาย 30 วัน</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>';
   }).join('');
   $('dbBody').innerHTML = catDatalists() + (html || '<div class="panel"><div class="empty">ไม่พบสินค้า' + (DB.q ? ' “' + esc(DB.q) + '”' : '') + '</div></div>');
 }
@@ -1657,15 +1711,20 @@ function dbRow(x) {
   var h = '<tr class="main' + (open ? ' open' : '') + (x.billOnly ? ' billonly' : '') + '" data-dbopen="' + esc(x.key) + '"><td><button class="rm" type="button" data-dbdel="' + esc(x.key) + '" title="ลบออกจากฐานข้อมูล" aria-label="ลบ ' + esc(x.name) + '">🗑</button><span class="caret">›</span> <b>' + esc(x.name) + '</b>' +
     (x.billOnly ? ' <span class="tag wait">ชื่อจากบิล</span>' : '') +
     (x.sub ? ' <span class="tag ' + (x.subGuess ? 'mu' : 'blue') + '">' + esc(x.sub) + '</span>' : '') +
-    (x.full && skuKey(x.full) !== x.key && skuKey(x.full) !== skuKey(x.name) ? '<div class="muted small">' + esc(x.full) + '</div>' : '') + (x.tprice != null ? '<div class="muted small sm-only">ตาราง ' + money(x.tprice) + '</div>' : '') + '</td>' +
-    '<td class="r muted hm">' + (x.tprice != null ? money(x.tprice) : '–') + '</td>' +
-    '<td class="r">' + (x.cost ? '<b>' + money(x.cost.cost) + '</b>' + (sell != null ? '<div class="small">กำไร ' + marginTxt(sell, x.cost.cost) + '</div>' : '') : (x.recvCost ? '<span class="muted">' + money(x.recvCost.cost) + '</span><div class="muted small">รับของ</div>' : '<span class="muted">–</span>')) + '</td>' +
+    (x.full && skuKey(x.full) !== x.key && skuKey(x.full) !== skuKey(x.name) ? '<div class="muted small">' + esc(x.full) + '</div>' : '') + '</td>' +
+    '<td class="r">' + priceInCell(x) + '</td>' +
+    '<td class="r">' + costCell(x.key, x.rec, todayISO(), sell, x.recvCost ? x.recvCost.cost : null) + '</td>' +
     '<td class="r">' + (x.last ? '<b class="price">' + money(x.last.p) + '</b><div class="muted small">' + thDate(x.last.d) + (diff ? ' · <span class="' + (diff > 0 ? 'up">+' : 'down">') + num(diff) + '</span> จากตาราง' : '') + '</div>' : '<span class="muted">ยังไม่เคยขาย</span>') + '</td>' +
     '<td class="hm">' + (x.lastCh ? chTxt(x.lastCh) : '<span class="muted small">' + (x.series.length ? 'ราคาคงที่' : '–') + '</span>') + '</td>' +
     '<td class="hm small">' + (names.length ? esc(names.slice(0, 2).join(', ')) + (names.length > 2 ? ' <span class="muted">+' + (names.length - 2) + '</span>' : '') : '<span class="muted">–</span>') + '</td>' +
     '<td class="r hm">' + (x.kg30 ? num(x.kg30) + ' กก.<div class="muted small">' + x.cust30 + ' ร้าน</div>' : '<span class="muted">–</span>') + '</td></tr>';
   if (open) h += '<tr class="det"><td colspan="7">' + dbDetail(x, sups) + '</td></tr>';
   return h;
+}
+function priceInCell(x) {
+  var ol = oldPrices(x.rec, x.tprice);
+  return '<input class="pe tpe" inputmode="decimal" data-pkey="' + esc(x.key) + '" value="' + (x.tprice != null ? x.tprice : '') + '" placeholder="ราคา" aria-label="ราคาตั้ง ' + esc(x.name) + '">' +
+    (ol.length ? '<div class="small muted">เดิม ' + ol.map(num).join(' · ') + '</div>' : '');
 }
 function editForm(x) {
   if (x.billOnly && x.sug === undefined) { var sg = suggest(x.name), sk = sg ? canonOf(sg).key : ''; x.sug = sk && sk !== x.key ? { key: sk, name: srcName(sk) } : null; }
@@ -1694,14 +1753,16 @@ function dbDetail(x, sups) {
   var costs = x.rec && x.rec.costs ? x.rec.costs.slice().sort(function (a, b) { return b.from.localeCompare(a.from) || (b.at || '').localeCompare(a.at || ''); }) : [];
   var costHtml = costs.length ? '<table class="sub"><thead><tr><th>ตั้งแต่</th><th class="r">ต้นทุน</th><th class="r">เปลี่ยน</th></tr></thead><tbody>' + costs.slice(0, 10).map(function (c, i) { var p = costs[i + 1]; return '<tr><td>' + thDate(c.from) + (x.cost && c === x.cost ? ' <span class="tag ok">ใช้อยู่</span>' : c.from > todayISO() ? ' <span class="tag wait">เริ่มทีหลัง</span>' : '') + '</td><td class="r"><b>' + money(c.cost) + '</b></td><td class="r">' + (p ? '<span class="' + (c.cost > p.cost ? 'up">▲' : c.cost < p.cost ? 'down">▼' : 'muted">') + (c.cost !== p.cost ? num(Math.abs(c.cost - p.cost)) : 'เท่าเดิม') + '</span>' : '<span class="muted small">ครั้งแรก</span>') + '</td></tr>'; }).join('') + '</tbody></table>' : '';
   var tph = x.rec && x.rec.tpHist ? x.rec.tpHist.slice().reverse() : [];
-  var tpHtml = tph.length ? '<table class="sub"><thead><tr><th>เมื่อ</th><th class="r">จาก</th><th class="r">เป็น</th></tr></thead><tbody>' + tph.slice(0, 10).map(function (h) { var d = new Date(h.at); return '<tr><td>' + d.toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + (h.why ? ' <span class="muted small">' + esc(h.why) + '</span>' : '') + '</td><td class="r muted">' + (h.from != null ? money(h.from) : '–') + '</td><td class="r"><b>' + money(h.to) + '</b>' + (h.from != null && h.to !== h.from ? ' <span class="' + (h.to > h.from ? 'up">▲' : 'down">▼') + num(Math.abs(h.to - h.from)) + '</span>' : '') + '</td></tr>'; }).join('') + '</tbody></table>' : '';
+  var tpHtml = tph.length ? '<table class="sub"><thead><tr><th>เมื่อ</th><th class="r">จาก</th><th class="r">เป็น</th><th class="r">ย้อน</th></tr></thead><tbody>' + tph.slice(0, 10).map(function (h, j) { var d = new Date(h.at); return '<tr><td>' + d.toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + (h.why ? ' <span class="muted small">' + esc(h.why) + '</span>' : '') + '</td><td class="r muted">' + (h.from != null ? money(h.from) : '–') + '</td><td class="r"><b>' + money(h.to) + '</b>' + (h.from != null && h.to !== h.from ? ' <span class="' + (h.to > h.from ? 'up">▲' : 'down">▼') + num(Math.abs(h.to - h.from)) + '</span>' : '') + '</td><td class="r">' + (h.from > 0 && h.from !== h.to ? '<button class="btn ghost sm" type="button" data-tpundo="' + esc(x.key) + '" data-i="' + (tph.length - 1 - j) + '" title="ตั้งราคากลับเป็น ' + money(h.from) + '">↩ ' + num(h.from) + '</button>' : '') + '</td></tr>'; }).join('') + '</tbody></table>' : '';
+  var chh = x.rec && x.rec.cHist ? x.rec.cHist.slice().reverse() : [];
+  var chLog = chh.length ? '<table class="sub"><thead><tr><th>เมื่อแก้</th><th>ต้นทุนวันที่</th><th class="r">จาก</th><th class="r">เป็น</th><th class="r">ย้อน</th></tr></thead><tbody>' + chh.slice(0, 10).map(function (h, j) { var w = new Date(h.at); return '<tr><td>' + w.toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + (h.why ? ' <span class="muted small">' + esc(h.why) + '</span>' : '') + '</td><td>' + thDate(h.d) + '</td><td class="r muted">' + (h.was != null ? money(h.was) : '–') + '</td><td class="r"><b>' + (h.to != null ? money(h.to) : 'ลบ') + '</b></td><td class="r"><button class="btn ghost sm" type="button" data-cundo="' + esc(x.key) + '" data-i="' + (chh.length - 1 - j) + '" title="คืนต้นทุนวันที่ ' + thDate(h.d) + ' เป็นค่าก่อนแก้">↩ ' + (h.prev != null ? num(h.prev) : 'ลบ') + '</button></td></tr>'; }).join('') + '</tbody></table>' : '';
   var all = x.series.map(function (p) { return p.p; });
   var info = '<div class="chips" style="margin-bottom:10px">' +
     '<span class="chip">ราคาตั้ง ' + (x.tprice != null ? money(x.tprice) : '–') + '</span>' +
     (all.length ? '<span class="chip">ขายมา ' + x.series.length + ' วัน · ต่ำสุด ' + money(Math.min.apply(null, all)) + ' · สูงสุด ' + money(Math.max.apply(null, all)) + '</span>' : '') +
     (x.series.length ? '<span class="chip">ขายครั้งแรก ' + thDate(x.series[0].d) + '</span>' : '') + '</div>';
   return '<div class="dbh">✎ ข้อมูลสินค้า</div>' + editForm(x) + info + (s90.length >= 2 ? '<div class="dbh">📈 ราคาขาย 90 วัน' + (x.cost ? ' <span class="muted small">(เส้นประ = ต้นทุน)</span>' : '') + '</div>' + bigSpark(s90, x.rec) : '') +
-    '<div class="dbg"><div><div class="dbh">↕️ ราคาขายที่เปลี่ยน (ใหม่ → เก่า)</div>' + chHtml + (costHtml ? '<div class="dbh">💰 ประวัติต้นทุน</div>' + costHtml : '') + (tpHtml ? '<div class="dbh">🏷️ ประวัติตารางราคา</div>' + tpHtml : '') + '</div><div><div class="dbh">🚚 Supplier</div>' + supHtml + '</div></div>' +
+    '<div class="dbg"><div><div class="dbh">↕️ ราคาขายที่เปลี่ยน (ใหม่ → เก่า)</div>' + chHtml + (costHtml ? '<div class="dbh">💰 ประวัติต้นทุน</div>' + costHtml : '') + (chLog ? '<div class="dbh">📝 บันทึกการแก้ต้นทุน <span class="muted small">(กด ↩ เพื่อคืนค่าเดิม)</span></div>' + chLog : '') + (tpHtml ? '<div class="dbh">🏷️ ประวัติราคาตั้ง <span class="muted small">(กด ↩ เพื่อตั้งราคากลับ)</span></div>' + tpHtml : '') + '</div><div><div class="dbh">🚚 Supplier</div>' + supHtml + '</div></div>' +
     '<div class="small" style="margin-top:8px"><a class="lnk" data-hprod="' + esc(x.key) + '">ดูราคาที่ลูกค้าแต่ละคนได้ ›</a></div>';
 }
 function bigSpark(pts, rec) {
@@ -1731,7 +1792,7 @@ function bigSpark(pts, rec) {
 function upsertRec(key, patch) {
   var a = getRecs(), r = a.find(function (x) { return x.key === key; }), now = new Date().toISOString();
   if (!r) { var cn = (D.pdb || []).find(function (x) { return x.key === key; }), nm = cn ? cn.name : (D.canonNames && D.canonNames.get(key)) || (D.names.get(key) || {}).raw || key; r = { id: uid(), key: key, name: nm, orig: nm, costs: [], createdAt: now }; a.push(r); }
-  Object.keys(patch).forEach(function (k) { if (k === 'cost') { r.costs = (r.costs || []).filter(function (c) { return c.from !== patch.cost.from; }); r.costs.push({ from: patch.cost.from, cost: patch.cost.cost, at: now }); } else r[k] = patch[k]; });
+  Object.keys(patch).forEach(function (k) { if (k === 'cost') { var eo = (r.costs || []).find(function (c) { return c.from === patch.cost.from; }), ef = costNow(r, patch.cost.from); r.costs = (r.costs || []).filter(function (c) { return c.from !== patch.cost.from; }); r.costs.push({ from: patch.cost.from, cost: patch.cost.cost, at: now }); r.cHist = (r.cHist || []).concat([{ at: now, d: patch.cost.from, prev: eo ? n(eo.cost) : null, was: ef ? n(ef.cost) : null, to: patch.cost.cost, why: 'ฟอร์มแก้สินค้า' }]).slice(-80); } else r[k] = patch[k]; });
   r.updatedAt = now; return wr(K_PROD, a);
 }
 function srcName(key) { var x = (D.pdb || []).find(function (y) { return y.key === key; }); return x ? x.name : (D.precByKey.get(key) || {}).name || D.canonNames.get(key) || key; }
@@ -2125,8 +2186,11 @@ function init() {
   $('tCopy').onclick = copyToday;
   document.querySelectorAll('.tab').forEach(function (b) { b.onclick = function () { S.tab = b.dataset.tab; showTab(); }; });
   document.body.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-cat],[data-v],[data-open],[data-hopen],[data-hcust],[data-hprod],[data-hcat],[data-m],[data-hclear],[data-f],[data-sug],[data-none],[data-setall],[data-dbcat],[data-dbopen],[data-dbsort],[data-dbsub],[data-dbmgr],[data-cmnew],[data-cmdel],[data-cmsubdel],[data-dbdel],[data-dbtrash],[data-dbrestore],[data-dbmerge],[data-dbsrc],[data-tsub],[data-migrate],[data-undomaster],[data-dbfees]'); if (!t) return;
+    if (e.target.matches && e.target.matches('input.pe')) return;
+    var t = e.target.closest('[data-cat],[data-v],[data-open],[data-hopen],[data-hcust],[data-hprod],[data-hcat],[data-m],[data-hclear],[data-f],[data-sug],[data-none],[data-setall],[data-dbcat],[data-dbopen],[data-dbsort],[data-dbsub],[data-dbmgr],[data-cmnew],[data-cmdel],[data-cmsubdel],[data-dbdel],[data-dbtrash],[data-dbrestore],[data-dbmerge],[data-dbsrc],[data-tsub],[data-migrate],[data-undomaster],[data-dbfees],[data-tpundo],[data-cundo]'); if (!t) return;
     var ds = t.dataset;
+    if (ds.tpundo) { var ur = undoPrice(ds.tpundo, +ds.i); refresh(); toast(ur ? '↩ ราคาตั้งกลับเป็น ' + money(ur.to) : 'ย้อนไม่ได้'); return; }
+    if (ds.cundo) { var uc = undoCost(ds.cundo, +ds.i); refresh(); toast(uc ? (uc.same ? 'ต้นทุนเท่าเดิมอยู่แล้ว' : '↩ คืนต้นทุนแล้ว') : 'ย้อนไม่ได้'); return; }
     if (ds.migrate) { migrateMaster(); }
     else if (ds.undomaster) { undoMaster(); }
     else if (ds.dbfees) { DB.fees = ds.dbfees === '1'; DB.mgr = false; DB.trash = false; renderDB(); }
@@ -2163,8 +2227,9 @@ function init() {
   $('dbAdd').onclick = addProduct;
   $('dbBody').addEventListener('submit', onEditSubmit); $('dbBody').addEventListener('change', onEditChange);
   $('dbMgr').addEventListener('change', onMgrChange); $('dbMgr').addEventListener('change', onFeeChange); $('dbMgr').addEventListener('keydown', onMgrKey);
-  $('tBody').addEventListener('change', onPriceChange);
+  $('tBody').addEventListener('change', onPriceChange); $('tBody').addEventListener('change', onInlineChange); $('dbBody').addEventListener('change', onInlineChange);
   $('tBody').addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.classList.contains('pe')) e.target.blur(); });
+  $('dbBody').addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.classList.contains('pe')) { e.preventDefault(); e.target.blur(); } });
   var later = function () { var a = document.activeElement; if (a && a.closest && (a.closest('#mBody') || a.closest('form.edf') || a.closest('#dbMgr') || (a.classList && a.classList.contains('pe')))) return; if (window.DSYNC && DSYNC.whenIdle) DSYNC.whenIdle(refresh); else refresh(); };
   window.addEventListener('dsync:remote', later);
   window.addEventListener('storage', function (e) { if (!e.key || /^(dp_|damrong_pos)/.test(e.key)) later(); });
