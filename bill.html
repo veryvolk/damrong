@@ -10439,7 +10439,7 @@ setTimeout(posInboxRender, 300);
 .pdb-banner a{color:#2a5bd7;font-weight:800}
 .pdb-ro input,.pdb-ro select{background:#f3f5f9!important;color:#6a7a91!important;pointer-events:none}
 </style>
-<script>/* BILL-PRODDB v1.1 · 6 ธ.ค. 2026 — ระบบบิลใช้ฐานข้อมูลสินค้า (ต้องมี PRODKIT ก่อน)
+<script>/* BILL-PRODDB v1.2 · 6 ธ.ค. 2026 — ระบบบิลใช้ฐานข้อมูลสินค้า (ต้องมี PRODKIT ก่อน)
    ทำงานเมื่อเปิดระบบราคาใหม่แล้ว · ไม่งั้นเหมือนเดิมทุกอย่าง
    1) ทุกครั้งที่บิลจะเขียนตารางราคา (safeSet dp_v4): ค่ากล่อง/ค่าส่ง ตามที่บิลแก้ · แถวสินค้า = จากฐานข้อมูลเสมอ
    2) loadP ไม่เติมสินค้า DEF ที่ลบไปแล้วกลับมา
@@ -10470,7 +10470,7 @@ setTimeout(posInboxRender, 300);
   function linkPrice() { return (window.DSYNC_LINKS && window.DSYNC_LINKS.price) || 'price.html'; }
   function navFix() {
     var nb = document.getElementById('nb-pri'); if (!nb) return;
-    if (on()) { nb.textContent = '🏷️ ราคาสินค้า ↗'; nb.title = 'ราคา/ชื่อ/หมวดสินค้า แก้ที่ฐานข้อมูลสินค้า'; nb.onclick = function () { location.href = linkPrice() + '#db'; }; }
+    if (on()) { nb.textContent = '🏷️ ราคาสินค้า ↗'; nb.title = 'ราคา/ชื่อ/หมวดสินค้า แก้ที่ฐานข้อมูลสินค้า'; nb.onclick = function (e) { if (e) { e.preventDefault(); e.stopImmediatePropagation(); } var w = window.open(linkPrice() + '#db', 'damrong_price'); if (w) { try { w.focus(); } catch (x) {} } else location.href = linkPrice() + '#db'; }; }
   }
   function pageFix() {
     var pg = document.getElementById('pg-pri'); if (!pg) return;
@@ -10478,7 +10478,7 @@ setTimeout(posInboxRender, 300);
     pg.classList.toggle('pdb-ro', on());
     if (!on()) return;
     var b = document.createElement('div'); b.className = 'pdb-banner';
-    b.innerHTML = '🚀 <b>ใช้ระบบราคาใหม่แล้ว</b> — ราคา ชื่อ และหมวดสินค้า แก้ที่ <a href="' + linkPrice() + '#db">ฐานข้อมูลสินค้า (หน้าราคาสินค้า)</a> · ตารางนี้สร้างให้อัตโนมัติ ดูอย่างเดียว · ค่ากล่อง/ค่าส่ง แก้ได้ที่ฐานข้อมูลสินค้า → 💲';
+    b.innerHTML = '🚀 <b>ใช้ระบบราคาใหม่แล้ว</b> — ราคา ชื่อ และหมวดสินค้า แก้ที่ <a href="' + linkPrice() + '#db" target="damrong_price">ฐานข้อมูลสินค้า (หน้าราคาสินค้า)</a> · ตารางนี้สร้างให้อัตโนมัติ ดูอย่างเดียว · ค่ากล่อง/ค่าส่ง แก้ได้ที่ฐานข้อมูลสินค้า → 💲';
     pg.insertBefore(b, pg.firstChild);
   }
   if (typeof window.renderTable === 'function') { var _rt = window.renderTable; window.renderTable = function () { var r = _rt.apply(this, arguments); try { pageFix(); } catch (e) {} return r; }; }
