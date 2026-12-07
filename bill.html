@@ -572,7 +572,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       base.set(rk, hs);
       if (hl === hs) return;
       if (!perKey.has(k)) perKey.set(k, new Map());
-      perKey.get(k).set(rk, { data: r.data, deleted: !!r.deleted });
+      perKey.get(k).set(rk, { data: r.data, deleted: !!r.deleted, hl: hl }); /* DSYNC-QFIX */
     });
     var changedKeys = [];
     perKey.forEach(function (changes, k) {
@@ -580,7 +580,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       if (after === before) return;
       applying = true;
       try { if (after == null) lsDel(k); else lsSet(k, after); changedKeys.push(k); }
-      catch (e) { setStatus('err', 'พื้นที่ในเครื่องเต็ม — รับข้อมูลใหม่ไม่ได้'); }
+      catch (e) { /* DSYNC-QFIX: เขียนไม่ลง → base = ของที่เครื่องมีจริง (กันส่งของเก่าทับ/ส่งลบของใหม่) */
+        changes.forEach(function (c, rk) { base.set(rk, c.hl); });
+        setStatus('err', 'พื้นที่ในเครื่องเต็ม — รับข้อมูลใหม่ไม่ได้ (เครื่องนี้จะไม่ส่งข้อมูลเก่าทับ)'); }
       finally { applying = false; }
     });
     saveBase();
@@ -621,7 +623,10 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           }
         }
       }
+      var QF = 'dsync_qfix_v1'; /* DSYNC-QFIX: ล้าง base ครั้งเดียว → ระบบกลางชนะ */
+      if (everSynced && lsGet(QF) !== '1') { base = new Map(); try { lsDel(BASE_KEY); } catch (e) {} }
       applyRows(rows);           /* ระบบกลาง → เครื่อง (ยกเว้นที่เครื่องนี้แก้ค้าง) */
+      try { lsSet(QF, '1'); } catch (e) {}
       everSynced = true; ready = true; saveBase();
       Object.keys(KEYS).forEach(function (k) { dirtyKeys.add(k); });
       push();                    /* เครื่อง → ระบบกลาง (ของใหม่/ที่แก้ค้าง) */
