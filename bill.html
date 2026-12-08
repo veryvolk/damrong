@@ -6332,14 +6332,34 @@ function reprintAsReceipt() {
 function reprintBill() {
   var bill = window._modalBill;
   if (!bill) return;
+  var items = (bill.items||[]).map(function(it){
+      return {name:it.name,qty:it.qty,price:it.price,total:it.total,noPrice:!it.price};
+    });
+  var _disc = Number(bill.billDisc) || Number(bill.discAmt) || 0;
   var d = {cust:bill.cust,prov:bill.prov,phone:bill.phone,trans:bill.trans,
     date:bill.dateDisp,box:bill.box,grand:bill.grand,miss:[],
+    docType:"invoice",
+    /* v137.20: ค่าส่ง (แถวแดง) กับส่วนลด ต้องตามมาด้วย ของเดิมไม่ส่งมาเลย
+       แถวค่าส่งจึงหายทุกครั้งที่กดพิมพ์บิลเก่า */
+    shipTotal: Number(bill.shipTotal)||0, shipPerBox: Number(bill.shipPerBox)||0,
+    boxCount: Number(bill.boxCount)||0, shipDetail: bill.shipDetail||"",
+    billDisc: _disc, note: bill.note||"",
     discAmt:bill.discAmt||0, discVal:bill.discVal||0,
     discType:bill.discType||"baht", subtotal:bill.subtotal||0,
-    items:(bill.items||[]).map(function(it){
-      return {name:it.name,qty:it.qty,price:it.price,total:it.total,noPrice:!it.price};
-    })};
+    items:items};
   invNo = bill.no;
+  /* v137.20: ผูกกับบิลใบนี้ เพื่อให้แก้แล้วกด "บันทึกบิล" อัปเดตใบเดิมในประวัติ
+     ของเดิมไม่ตั้ง _accumulated เลย saveBillToHistory() จึงไม่ทำอะไรแบบเงียบ ๆ */
+  _accumulated = {
+    cust: bill.cust, prov: bill.prov||"", phone: bill.phone||"",
+    addr: bill.addr||"", taxId: bill.taxId||"",
+    trans: bill.trans||"", date: bill.dateDisp || bill.date || "",
+    box: String(bill.box||"").replace(/\s*x\s*\d+\s*ใบ\s*$/, ""),
+    totalBoxes: Number(bill.boxCount)||0,
+    items: items.map(function(x){ return {name:x.name,qty:x.qty,price:x.price,total:x.total,noPrice:x.noPrice}; }),
+    _disc: _disc,
+    _saved: true, _savedUid: bill._uid||"", _savedNo: bill.no
+  };
   closeModalDirect();
   goPage(document.getElementById("nb-inv"));
   document.getElementById("pempty").style.display = "none";
