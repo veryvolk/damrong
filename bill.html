@@ -3933,19 +3933,49 @@ function parseBillDate(dateStr, guardYearRollover) {
   return todayISO();
 }
 
+/* v137.17: ลายเซ็นชื่อลูกค้าของบิลที่กำลังทำอยู่ / ของบิลที่บันทึกไว้ */
+function _billCustSig(merged){
+  var el = document.querySelector("#doc .r-cust-inp");
+  var s = el ? String(el.value || "") : "";
+  if(!s.trim()) s = ((merged && merged.cust) || "") + " " + ((merged && merged.prov) || "");
+  return (typeof posKey === "function") ? posKey(s) : String(s).replace(/\s+/g, "").toLowerCase();
+}
+function _billCustSigOf(b){
+  var s = ((b && b.cust) || "") + " " + ((b && b.prov) || "");
+  return (typeof posKey === "function") ? posKey(s) : String(s).replace(/\s+/g, "").toLowerCase();
+}
+
 function saveBillToHistory(){
   if(!_accumulated) return "";
+
+  var merged = buildMerged(_accumulated);
+
   /* v137.15: กดบันทึกซ้ำหลังแก้ราคา = อัปเดตบิลเดิม (เลขบิล วันที่ สถานะชำระ คงเดิม)
-     ของเดิม return ทิ้งเฉย ๆ ราคาที่แก้หลังกดบันทึกครั้งแรกจึงไม่เข้าประวัติบิล */
+     v137.17 (แก้ของเสีย): อัปเดตใบเดิมได้ "เฉพาะเมื่อยังเป็นลูกค้าคนเดิม" เท่านั้น
+     ถ้าวางออเดอร์ของลูกค้ารายใหม่ทับบิลที่เพิ่งบันทึก โดยไม่ได้กด "ใบใหม่"
+     _accumulated จะยังชี้ไปที่บิลเดิม → v137.15 เขียนทับ ทำให้บิลลูกค้าคนก่อนหายไป
+     ตอนนี้เทียบชื่อกับบิลจริงในประวัติก่อน ถ้าไม่ใช่คนเดิม = บันทึกเป็นใบใหม่ ไม่ทับของเดิม */
   var _isUpd = false;
   if(_accumulated._saved){
     if(!_accumulated._savedNo && !_accumulated._savedUid) return "";
-    _accumulated._replaceNo  = _accumulated._savedNo  || _accumulated._replaceNo;
-    _accumulated._replaceUid = _accumulated._savedUid || _accumulated._replaceUid;
-    _isUpd = true;
+    var _h0 = loadHistory(), _old = null;
+    for (var _i0 = 0; _i0 < _h0.length; _i0++) {
+      var _b0 = _h0[_i0];
+      if (_b0 && ((_accumulated._savedUid && _b0._uid === _accumulated._savedUid) ||
+                  (!_accumulated._savedUid && _b0.no === _accumulated._savedNo))) { _old = _b0; break; }
+    }
+    if (_old && _billCustSigOf(_old) === _billCustSig(merged)) {
+      _accumulated._replaceNo  = _accumulated._savedNo  || _accumulated._replaceNo;
+      _accumulated._replaceUid = _accumulated._savedUid || _accumulated._replaceUid;
+      _isUpd = true;
+    } else {
+      /* คนละลูกค้า (หรือหาใบเดิมไม่เจอ) = เป็นบิลใบใหม่ ห้ามแตะใบเดิม */
+      _accumulated._saved = false;
+      _accumulated._savedUid = ""; _accumulated._savedNo = "";
+      _accumulated._replaceNo = ""; _accumulated._replaceUid = "";
+      _accumulated._forceNewNo = true;
+    }
   }
-
-  var merged = buildMerged(_accumulated);
 
   /* อ่าน items และ grand จาก DOM จริง (รวมราคาที่ user แก้ไขเอง) */
   var domItems = readItemsFromDOM();
@@ -3980,7 +4010,8 @@ function saveBillToHistory(){
   })();
 
   /* v137: กันเลขซ้ำ/เลขไม่ตรงวันที่ก่อนบันทึกเสมอ */
-  if (!_accumulated._replaceNo && !isNoValidFor(invNo, billDate)) refreshInvNoForDate(billDate);
+  if (_accumulated._forceNewNo) { refreshInvNoForDate(billDate); _accumulated._forceNewNo = false; }   /* v137.17 */
+  else if (!_accumulated._replaceNo && !isNoValidFor(invNo, billDate)) refreshInvNoForDate(billDate);
   if (_accumulated._replaceNo) { invNo = _accumulated._replaceNo; }
 
   var billDiscEl = document.querySelector(".bill-disc-input");
@@ -4033,7 +4064,11 @@ function saveBillToHistory(){
       var hb = harr[hi2];
       if (hb && ((_accumulated._replaceUid && hb._uid === _accumulated._replaceUid) || (!_accumulated._replaceUid && hb.no === _accumulated._replaceNo))) { hidx = hi2; break; }
     }
-    if (hidx >= 0) {
+    if (hidx >= 0 && _billCustSigOf(harr[hidx]) !== _billCustSigOf(bill)) {
+      /* v137.17 กันชั้นสุดท้าย: ใบที่จะทับเป็นของลูกค้าคนอื่น -> ไม่ทับ ออกเลขใหม่แล้วเพิ่มเป็นใบใหม่ */
+      refreshInvNoForDate(billDate); bill.no = invNo; bill._uid = genUID();
+      pushBill(bill);
+    } else if (hidx >= 0) {
       var old = harr[hidx];
       bill._uid = old._uid || bill._uid; bill.no = old.no; bill.date = old.date; bill.dateDisp = old.dateDisp;
       bill.status = old.status || "unpaid"; bill.paidAt = old.paidAt || null;
