@@ -9873,6 +9873,39 @@ function showDataStatus(){
         +" · ลูกค้า "+((pos.customers||[]).length).toLocaleString());
       parts.push("o"+_dsFnv(_dsIds(pos.orders||[]).join("|")));
     }catch(e){}
+    /* v137.19: ตรวจความผิดปกติที่เคยทำให้บิลหาย (ชื่อบิลไม่ตรงกับลูกค้าใน POS) */
+    try{
+      var _db=JSON.parse(localStorage.getItem("damrong_pos_local_v1")||"{}");
+      var _ci={}; (_db.customers||[]).forEach(function(x){ _ci[x.id]=x; });
+      var _pc={}; (_db.boxLabels||[]).forEach(function(x){ if(x) _pc[x.id]=_ci[x.customerId]; });
+      var _bad=0, _dupPlan={}, _dupN=0, _names={};
+      (_db.customers||[]).forEach(function(x){ if(x&&x.name&&!x.deleted) _names[posKey(x.name)]=x.id; });
+      var _badName=0;
+      (_db.customers||[]).forEach(function(x){
+        if(!x||!x.billName) return;
+        var ow=_names[posKey(x.billName)];
+        if(ow && ow!==x.id) _badName++;
+      });
+      (h||[]).forEach(function(b){
+        if(!b||!b.posPlanId) return;
+        if(_dupPlan[b.posPlanId]) _dupN++; else _dupPlan[b.posPlanId]=1;
+        var cc=_pc[b.posPlanId]; if(!cc) return;
+        var full=posKey((b.cust||"")+" "+(b.prov||"")), bn=posKey(b.cust||""), cn=posKey(cc.name||"");
+        var ok = full===cn || bn===cn || full===posKey((cc.name||"")+" "+(cc.province||"")) ||
+                 (cc.billName && (posKey(cc.billName)===full || posKey(cc.billName)===bn)) ||
+                 (cn && full.indexOf(cn)===0) || (bn && cn.indexOf(bn)===0);
+        if(!ok) _bad++;
+      });
+      L.push("");
+      if(_bad||_dupN||_badName){
+        L.push("** ตรวจพบความผิดปกติ **");
+        if(_bad)     L.push("  บิลที่ชื่อไม่ตรงกับลูกค้าใน POS: "+_bad+" ใบ");
+        if(_dupN)    L.push("  หน้ากล่องที่มีบิลซ้ำ: "+_dupN+" ใบ");
+        if(_badName) L.push("  ลูกค้า POS ที่ตั้งชื่อบิลเป็นชื่อคนอื่น: "+_badName+" ราย");
+        L.push("  (แจ้งให้แก้ก่อนบิลจะเพี้ยน)");
+      } else L.push("ตรวจบิลกับ POS: ปกติ ไม่พบชื่อเพี้ยน");
+    }catch(e){}
+
     L.push("");
     L.push("รหัสเทียบเครื่อง: "+_dsFnv(parts.join(";")));
     L.push("(Mac กับ iPad ได้รหัสเดียวกัน = ข้อมูลตรงกันทุกรายการ)");
