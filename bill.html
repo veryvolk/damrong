@@ -3967,12 +3967,14 @@ function saveBillToHistory(){
     if (_old && _billCustSigOf(_old) === _billCustSig(merged)) {
       _accumulated._replaceNo  = _accumulated._savedNo  || _accumulated._replaceNo;
       _accumulated._replaceUid = _accumulated._savedUid || _accumulated._replaceUid;
+      _accumulated._autoReplace = true;   /* v137.18: ทับแบบอัตโนมัติ (ไม่ใช่ผู้ใช้สั่งอัปเดตจาก POS) */
       _isUpd = true;
     } else {
       /* คนละลูกค้า (หรือหาใบเดิมไม่เจอ) = เป็นบิลใบใหม่ ห้ามแตะใบเดิม */
       _accumulated._saved = false;
       _accumulated._savedUid = ""; _accumulated._savedNo = "";
       _accumulated._replaceNo = ""; _accumulated._replaceUid = "";
+      _accumulated._autoReplace = false;
       _accumulated._forceNewNo = true;
     }
   }
@@ -4064,7 +4066,10 @@ function saveBillToHistory(){
       var hb = harr[hi2];
       if (hb && ((_accumulated._replaceUid && hb._uid === _accumulated._replaceUid) || (!_accumulated._replaceUid && hb.no === _accumulated._replaceNo))) { hidx = hi2; break; }
     }
-    if (hidx >= 0 && _billCustSigOf(harr[hidx]) !== _billCustSigOf(bill)) {
+    if (hidx >= 0 && _accumulated._autoReplace && _billCustSigOf(harr[hidx]) !== _billCustSigOf(bill)) {
+      /* v137.18: กันเฉพาะการทับแบบอัตโนมัติเท่านั้น
+         ถ้าผู้ใช้สั่ง "อัปเดตบิล" จากออเดอร์ POS เอง (แก้ชื่อลูกค้าใน POS แล้วอัปเดต)
+         ต้องทับได้ตามปกติ ไม่งั้นจะได้บิลซ้ำ */
       /* v137.17 กันชั้นสุดท้าย: ใบที่จะทับเป็นของลูกค้าคนอื่น -> ไม่ทับ ออกเลขใหม่แล้วเพิ่มเป็นใบใหม่ */
       refreshInvNoForDate(billDate); bill.no = invNo; bill._uid = genUID();
       pushBill(bill);
@@ -4082,6 +4087,7 @@ function saveBillToHistory(){
   _accumulated._saved = true;
   _accumulated._savedUid = bill._uid;          /* v137.15: ไว้อัปเดตใบเดิมเมื่อกดบันทึกซ้ำ */
   _accumulated._savedNo  = bill.no;
+  _accumulated._autoReplace = false;
   if (typeof posInboxRender === "function") posInboxRender();
   return _isUpd ? "updated" : "new";
 }
