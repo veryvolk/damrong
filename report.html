@@ -449,6 +449,115 @@ html[data-theme=dark] .nav .dot{background:#d63c3a;color:#fff}
 </style>
 </head>
 <body>
+<style>/* HUBNAV v2 · 10 ธ.ค. 2026 — ปุ่มสลับหน้า หน้าแรก / POS / บิล / รายงาน ที่มุมขวาบนของหัวแต่ละหน้า (จอแคบ = ปุ่มเดียวเปิดเมนู)
+   หน้าตาอยู่ใน shadow DOM ให้โหมดมืดของ POS/บิล (dark_engine.js) ไม่แปลงสี */
+#hubnav{display:inline-flex;flex:none;align-items:center}
+#hubnav.hn-fixed{position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);right:10px;z-index:60}
+@media(max-width:480px){.bar #hubnav+span{display:none}}   /* บิลจอแคบ: ซ่อนคำว่า "พร้อมใช้งาน" ให้หัวไม่ล้น */
+@media print{#hubnav{display:none!important}}
+</style>
+<script>/* HUBNAV v2 */
+(function () {
+  if (window.HUBNAV) return;
+  var L = window.DSYNC_LINKS || { home: 'index.html', pos: 'pos.html', bill: 'bill.html', report: 'report.html' };
+  var file = (location.pathname.split('/').pop() || '').toLowerCase();
+  var app = window.DSYNC_APP, cur = app === 'pos' ? 'pos' : app === 'invoice' ? 'bill' : null;
+  if (!cur) ['home', 'pos', 'bill', 'report'].forEach(function (k) { if (L[k] && String(L[k]).toLowerCase() === file) cur = k; });
+  if (!cur && (file === '' || file === 'index.html')) cur = 'home';
+  var ITEMS = [['home', '🏠', 'หน้าแรก'], ['pos', '🛒', 'POS'], ['bill', '📋', 'บิล'], ['report', '📊', 'รายงาน']].filter(function (x) { return L[x[0]]; });
+  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+
+  /* ตำแหน่งในแต่ละหน้า: where = หาที่วาง · tone = พื้นหัวเข้ม/สว่าง · full = ความกว้างจอขั้นต่ำที่แสดงปุ่มครบ 4 ปุ่ม */
+  var PLACES = [
+    { test: function () { return document.querySelector('header.top .top-in'); }, tone: 'dark', full: 760,   /* รายงาน */
+      put: function (n, a) { var t = document.getElementById('btn-theme'); a.insertBefore(n, t || null); var h = document.getElementById('btn-home'); if (h) h.style.setProperty('display', 'none', 'important'); } },
+    { test: function () { var v = document.getElementById('app-version'); return v && v.closest('.bar') && v.parentElement; }, tone: 'dark', full: 900,   /* บิล */
+      put: function (n, a) { a.insertBefore(n, a.firstChild); } },
+    { test: function () { return document.querySelector('.topbar'); }, tone: 'light', full: 1360,   /* POS */
+      put: function (n, a, isFull) { var r = a.querySelector(':scope > .row'); if (isFull && r && r.offsetParent) r.insertBefore(n, r.firstChild); else a.appendChild(n); } },
+    { test: function () { return document.querySelector('.wrap > .brand'); }, tone: 'dark', full: 760,   /* หน้าแรก */
+      put: function (n, a) { n.style.marginLeft = 'auto'; a.appendChild(n); } }
+  ];
+
+  var CSS = ':host{display:inline-flex;align-items:center}' +
+    '.row{display:flex;gap:6px;align-items:center;font-family:Sarabun,-apple-system,Thonburi,sans-serif}' +
+    'a,span.cur,button{display:inline-flex;align-items:center;gap:5px;height:36px;padding:0 12px;border-radius:11px;font:700 14px/1 Sarabun,-apple-system,Thonburi,sans-serif;white-space:nowrap;text-decoration:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}' +
+    /* หัวพื้นเข้ม (รายงาน · บิล · หน้าแรก) */
+    '.dark a,.dark button{background:rgba(255,255,255,.15);color:#fff}.dark a:hover,.dark button:hover{background:rgba(255,255,255,.24)}' +
+    '.dark span.cur{background:#fff;color:#1a3a8f}:host([data-dark]) .dark span.cur{background:#e7ecf6;color:#0f1d3d}' +
+    /* หัวพื้นสว่าง (POS) */
+    '.light a,.light button{background:#eef2fb;color:#1a3a8f}.light a:hover,.light button:hover{background:#e0e8f8}.light span.cur{background:#1a3a8f;color:#fff}' +
+    ':host([data-dark]) .light a,:host([data-dark]) .light button{background:#1f2c4a;color:#a9c6ff}:host([data-dark]) .light span.cur{background:#2d5cc4;color:#fff}' +
+    'button.mb{width:auto;min-width:44px;height:40px;padding:0 11px;font-size:15px}' +
+    'a:focus-visible,button:focus-visible{outline:2px solid currentColor;outline-offset:2px}' +
+    /* เมนูจอแคบ */
+    '.menu{position:fixed;z-index:2147483000;min-width:190px;background:#fff;border-radius:14px;box-shadow:0 12px 32px rgba(10,20,50,.28);padding:6px;display:flex;flex-direction:column;gap:2px}' +
+    ':host([data-dark]) .menu{background:#16213a;box-shadow:0 12px 32px rgba(0,0,0,.6)}' +
+    '.menu a,.menu span.cur{height:46px;padding:0 14px;border-radius:10px;font-size:16px;background:none;color:#14213d;justify-content:flex-start;gap:10px}' +
+    '.menu a:hover{background:#f0f4fc}.menu span.cur{background:#eef2fb;color:#1a3a8f}' +
+    ':host([data-dark]) .menu a{color:#e7ecf6}:host([data-dark]) .menu a:hover{background:#1f2c4a}:host([data-dark]) .menu span.cur{background:#24365e;color:#cfe0ff}';
+
+  var nav = document.createElement('nav'); nav.id = 'hubnav'; nav.setAttribute('aria-label', 'หลังบ้านดำรงค์'); nav.setAttribute('data-dk-skip', '');
+  var root = nav.attachShadow ? nav.attachShadow({ mode: 'open' }) : nav;
+  var place = null, mode = '', menuEl = null;
+  function link(x, inMenu) {
+    var inner = '<span aria-hidden="true">' + x[1] + '</span>' + x[2];
+    return x[0] === cur ? '<span class="cur" aria-current="page">' + inner + '</span>' : '<a href="' + esc(L[x[0]]) + '">' + inner + '</a>';
+  }
+  function closeMenu() { if (menuEl) { menuEl.remove(); menuEl = null; var b = root.querySelector('.mb'); if (b) b.setAttribute('aria-expanded', 'false'); } }
+  function openMenu(btn) {
+    closeMenu();
+    menuEl = document.createElement('div'); menuEl.className = 'menu'; menuEl.setAttribute('role', 'menu');
+    menuEl.innerHTML = ITEMS.map(function (x) { return link(x, true); }).join('');
+    root.appendChild(menuEl);
+    var r = btn.getBoundingClientRect();
+    menuEl.style.top = Math.round(r.bottom + 6) + 'px';
+    menuEl.style.right = Math.max(8, Math.round(window.innerWidth - r.right)) + 'px';
+    btn.setAttribute('aria-expanded', 'true');
+    var f = menuEl.querySelector('a'); if (f) f.focus({ preventScroll: true });
+  }
+  function render() {
+    var vw = window.innerWidth, m = place && vw >= place.full ? 'full' : 'menu';
+    if (m === mode) return; mode = m; closeMenu();
+    var tone = place ? place.tone : 'dark', me = ITEMS.filter(function (x) { return x[0] === cur; })[0];
+    var h = '<style>' + CSS + '</style><div class="row ' + tone + '">';
+    if (m === 'full') h += ITEMS.map(function (x) { return link(x); }).join('');
+    else h += '<button type="button" class="mb" aria-haspopup="menu" aria-expanded="false" aria-label="ไปหน้าอื่นของหลังบ้านดำรงค์" title="ไปหน้าอื่น">' + (me ? '<span aria-hidden="true">' + me[1] + '</span>' : '☰') + ' ▾</button>';
+    root.innerHTML = h + '</div>';
+    var b = root.querySelector('.mb');
+    if (b) b.onclick = function (e) { e.stopPropagation(); if (menuEl) closeMenu(); else openMenu(b); };
+    if (place && place.reput) place.reput();
+  }
+  function mount() {
+    for (var i = 0; i < PLACES.length; i++) {
+      var a = PLACES[i].test();
+      if (a) {
+        place = PLACES[i]; var P = place;
+        place.reput = function () { P.put(nav, P.test(), mode === 'full'); };
+        render(); return true;
+      }
+    }
+    return false;
+  }
+  var paint = function () { if (document.documentElement.getAttribute('data-theme') === 'dark') nav.setAttribute('data-dark', ''); else nav.removeAttribute('data-dark'); };
+  function start() {
+    paint(); if (window.MutationObserver) new MutationObserver(paint).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    var tries = 0;
+    (function again() {
+      if (mount()) return;
+      if (++tries < 15) return setTimeout(again, 200);
+      nav.className = 'hn-fixed'; render(); document.body.appendChild(nav);   /* หน้าที่ไม่รู้จัก: ปุ่มลอยมุมขวาบน */
+    })();
+    window.addEventListener('resize', render);
+    document.addEventListener('click', function (e) { if (menuEl && e.target !== nav) closeMenu(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && menuEl) { closeMenu(); var b = root.querySelector('.mb'); if (b) b.focus(); } });
+    window.addEventListener('scroll', closeMenu, { passive: true });
+  }
+  window.HUBNAV = { render: function () { mode = ''; render(); } };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+</script>
+
 
 <div id="loading" class="loading"><div class="spin"></div><div id="ltext">กำลังเปิด…</div></div>
 
