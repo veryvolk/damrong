@@ -446,6 +446,39 @@ html[data-theme=dark] .btn.ok{background:#4ade80;color:#06210f}
 html[data-theme=dark] .btn.pri{background:#2d5cc4;color:#fff}
 html[data-theme=dark] .nav .dot{background:#d63c3a;color:#fff}
 @media (prefers-reduced-motion:reduce){ #btn-ref.busy,.spin{animation-duration:2.4s} }
+/* ═══════ PROFIT v1 ═══════ */
+.tbl tr.clk{cursor:pointer}
+.tbl tr.clk:hover td{background:#f6f8fd}
+html[data-theme=dark] .tbl tr.clk:hover td{background:#1a2540}
+.pf{cursor:pointer;margin-top:12px}
+.pf .pf-row{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.pf .lbl{font-size:13px;color:var(--ink2);font-weight:700}
+.pf .lbl small{font-weight:500;color:var(--muted);margin-left:4px}
+.pf .pf-big{font-size:28px;font-weight:800;line-height:1.15;margin-top:2px}
+.pf .pf-big.neg{color:var(--bad)}
+.pf .pf-u{display:flex;gap:6px;flex-wrap:wrap}
+.pchip{display:inline-flex;align-items:center;gap:4px;background:#eef2fb;color:var(--brand);border-radius:9px;padding:5px 9px;font-size:13.5px;font-weight:800}
+.pchip small{font-weight:600;color:var(--ink2);font-size:11.5px}
+.pchip.sm{padding:2px 7px;font-size:12.5px;border-radius:7px}
+.pchip.neg{background:#fdecec;color:var(--bad)}
+.pf-u2{white-space:nowrap}
+.pf .pf-cmp{font-size:12.5px;color:var(--ink2);margin-top:6px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.pf .pf-cov{font-size:12.5px;color:var(--ink2);margin-top:8px}
+.covbar{height:6px;border-radius:4px;background:#e8ecf4;overflow:hidden;margin-bottom:5px}
+.covbar i{display:block;height:100%;background:var(--brand);border-radius:4px}
+.pf .pend{color:#a35b00;font-weight:700}
+.pf-empty{font-size:13.5px;color:var(--ink2)}
+.sec-t .seg.mini{display:inline-flex;margin:0 0 0 auto;padding:2px;vertical-align:middle}
+.sec-t .seg.mini button{padding:5px 12px;font-size:13px;flex:none}
+.sec-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sec-row .sec-t{margin-right:auto}
+.tbl td.neg,.neg{color:var(--bad)}
+.tbl td small{display:block;font-size:11.5px;color:var(--muted);font-weight:500}
+.lossrow .a{color:var(--bad)}
+html[data-theme=dark] .pchip{background:#1f2c4a;color:#a9c6ff}
+html[data-theme=dark] .pchip small{color:#9aa8c7}
+html[data-theme=dark] .covbar{background:#24304a}
+html[data-theme=dark] .pf .pend{color:#f5b94f}
 </style>
 </head>
 <body>
@@ -768,6 +801,7 @@ function isProd(l) { return l.cat !== 'ค่าส่ง' && l.cat !== 'กล�
 function buildModel(D) {
   prices = Array.isArray(D.prices) ? D.prices : [];
   _catCache = {}; _pnCache = {}; _codeMap = null;
+  var CK = costKit(D);   /* PROFIT v1 */
   var am = {};
   D.pays.forEach(function (p) { (p.allocations || []).forEach(function (a) { if (a.billUid) am[a.billUid] = (am[a.billUid] || 0) + (a.amount || 0); }); });
   var bills = D.bills.map(function (b) {
@@ -779,7 +813,9 @@ function buildModel(D) {
       var tot = it.total != null ? it.total : (it.qty || 0) * (it.price || 0);
       var ln = { name: it.name || '', p: prodName(it.name || ''), cat: cat, qty: it.qty || 0, price: it.price || 0, total: tot }; lines.push(ln); if (isProd(ln)) kg += ln.qty;
     });
-    return { uid: uid, no: b.no || '', iso: iso, cust: b.cust || 'ไม่ระบุ', phone: b.phone || '', prov: b.prov || '', grand: g, paid: paid, rem: rem, kg: kg, lines: lines, raw: b };
+    var o = { uid: uid, no: b.no || '', iso: iso, cust: b.cust || 'ไม่ระบุ', phone: b.phone || '', prov: b.prov || '', grand: g, paid: paid, rem: rem, kg: kg, lines: lines, raw: b };
+    o.pf = billProfit(o, CK);   /* PROFIT v1 */
+    return o;
   });
   bills.sort(function (a, b) { return a.iso < b.iso ? -1 : a.iso > b.iso ? 1 : 0; });
 
@@ -811,21 +847,29 @@ function buildModel(D) {
 
   var bank = {}; for (var bk in BANK_DEFAULT) bank[bk] = (D.bank && D.bank[bk] !== undefined) ? D.bank[bk] : BANK_DEFAULT[bk];
   var maxIso = bills.length ? bills[bills.length - 1].iso : todayISO();
-  return { D: D, bills: bills, custs: custs, bank: bank, asOf: D.asOf || todayISO(), maxIso: maxIso, minIso: bills.length ? bills[0].iso : todayISO() };
+  return { D: D, bills: bills, custs: custs, bank: bank, asOf: D.asOf || todayISO(), maxIso: maxIso, minIso: bills.length ? bills[0].iso : todayISO(), CK: CK, hasCost: !!D.hasCostData, costStart: firstCostDay(bills) };
 }
 
 /* แถวจาก app_records → ข้อมูลแบบเดียวกับไฟล์สำรอง */
 function fromRows(rows) {
-  var D = { bills: [], pays: [], prices: [], custs: [], bank: null };
+  var D = { bills: [], pays: [], prices: [], custs: [], bank: null, cost: {}, billcost: {}, fixcost: {}, prods: [], prodcat: null, pos: { products: [], suppliers: [], purchases: [] }, hasCostData: false };
   rows.forEach(function (r) {
     if (r.deleted) return;
     var s = r.store, id = r.id, v = r.data;
+    /* PROFIT v1 */
+    if (s === 'dp_cost_v1') { D.cost[id] = v; D.hasCostData = true; return; }
+    if (s === 'dp_billcost_v1') { D.billcost[id] = v; D.hasCostData = true; return; }
+    if (s === 'dp_fixedcost_v1' && id === 'all') { D.fixcost = v || {}; return; }
+    if (s === 'dp_products_v1') { if (v) D.prods.push(v); return; }
+    if (s === 'dp_prodcat_v1' && id === 'all') { D.prodcat = v; return; }
+    if (s === 'pos.products' || s === 'pos.suppliers' || s === 'pos.purchases') { if (v) D.pos[s.slice(4)].push(v); return; }
     if (s === 'dp_hist_v1') { if (id !== '__order' && v) D.bills.push(v); }
     else if (s === 'dp_pay_v1') { if (id !== '__order' && v) D.pays.push(v); }
     else if (s === 'dp_v4' && id === 'all') D.prices = v || [];
     else if (s === 'dp_cust_v1' && id === 'all') D.custs = v || [];
     else if (s === 'dp_bankinfo_v1' && id === 'all') D.bank = v;
   });
+  if (!D.hasCostData) D.hasCostData = D.prods.some(function (r) { return r && r.costs && r.costs.length; });
   return D;
 }
 function fromBackup(j) {
@@ -979,7 +1023,7 @@ var PERIODS = [
   { k: 'day', l: 'วันนี้' }, { k: 'week', l: 'สัปดาห์นี้' }, { k: 'month', l: 'เดือนนี้' }, { k: 'd30', l: '30 วัน' },
   { k: 'quarter', l: 'ไตรมาส' }, { k: 'year', l: 'ปีนี้' }, { k: 'all', l: 'ทั้งหมด' }
 ];
-var homePeriod = 'day', selDay = null;
+var homePeriod = 'day', selDay = null, homeMetric = 'sale', homeR = null;
 function monthsBack(iso, n) { var d = dObj(iso.slice(0, 8) + '01'); d.setMonth(d.getMonth() - n); return isoOf(d); }
 function rangeOf(k, day) {
   var asOf = M.asOf, f, t = asOf, pf = null, pt = null, title, cmp = '', gran = 'day';
@@ -1087,10 +1131,15 @@ function renderHome() {
     k('kv', '🧾', 'จำนวนบิล', fmt0(S.n) + ' <small>ใบ</small>', S.n, P && P.n) +
     k('kg', '🧮', 'เฉลี่ย/บิล', '฿' + fmt0(S.avg), S.avg, P && P.avg) +
     k('ko', '⚖️', 'น้ำหนักรวม', fmt0(S.kg) + ' <small>กก.</small>', S.kg, P && P.kg) + '</div>';
+  var Q = profitOf(R.f, R.t), QP = R.pf ? profitOf(R.pf, R.pt) : null; R.Q = Q;   /* PROFIT v1 */
+  h += profitCardHTML(R, Q, QP);
   h += '<div class="acts2"><button class="btn pri" id="cp-rep">📋 คัดลอกรายงาน</button><button class="btn sec" id="go-brief">📰 Brief ประจำวัน</button></div>';
 
   /* กราฟ */
-  h += '<div class="sec-t">📊 ยอดขาย' + ({ day: ' 14 วัน', week: 'รายวัน', month: 'รายวัน', d30: 'รายวัน', quarter: 'รายสัปดาห์', year: 'รายเดือน', all: 'รายเดือน' })[homePeriod] + (homePeriod === 'day' ? ' <small>แตะแท่งเพื่อดูวันนั้น</small>' : '') + '</div><div class="card"><div id="ch-home"></div></div>';
+  var showPf = M.hasCost && homeMetric === 'pf';
+  h += '<div class="sec-row"><div class="sec-t">📊 ' + (showPf ? 'กำไร' : 'ยอดขาย') + ({ day: ' 14 วัน', week: 'รายวัน', month: 'รายวัน', d30: 'รายวัน', quarter: 'รายสัปดาห์', year: 'รายเดือน', all: 'รายเดือน' })[homePeriod] + (homePeriod === 'day' ? ' <small>แตะแท่งเพื่อดูวันนั้น</small>' : '') + '</div>' +
+    (M.hasCost ? '<div class="seg mini" id="hmetric" role="group" aria-label="ข้อมูลในกราฟ"><button data-m="sale">ยอดขาย</button><button data-m="pf">กำไร</button></div>' : '') + '</div>' +
+    '<div class="card"><div id="ch-home"></div>' + (showPf ? '<p class="hint" style="margin:6px 2px 0">แท่งจาง = ทุนยังไม่ครบ 80% ของยอดวันนั้น · กำไรติดลบแสดงเป็น 0 (ดูตัวเลขในป้าย)</p>' : '') + '</div>';
 
   /* หมวด */
   h += '<div class="sec-t">🍱 สัดส่วนตามหมวด <small>ไม่รวมค่าส่ง/กล่อง</small></div><div class="card">' + catBlock(S) + '</div>';
@@ -1112,7 +1161,10 @@ function renderHome() {
   }
   $('pg-home').innerHTML = h;
 
-  barChart($('ch-home'), seriesOf(R), { h: 200, label: 'ยอดขาย', onPick: homePeriod === 'day' ? function (x) { selDay = x.key; renderHome(); } : null });
+  barChart($('ch-home'), showPf ? profitSeries(R) : seriesOf(R), { h: 200, label: showPf ? 'กำไร' : 'ยอดขาย', onPick: homePeriod === 'day' ? function (x) { selDay = x.key; renderHome(); } : null });
+  if ($('hmetric')) $('hmetric').querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-m') === homeMetric); b.onclick = function () { homeMetric = b.getAttribute('data-m'); var y = window.scrollY; renderHome(); window.scrollTo(0, y); }; });
+  if ($('pf-card')) { $('pf-card').onclick = function () { openProfit(R); }; $('pf-card').onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openProfit(R); } }; }
+  homeR = R;
   $('pchips').querySelectorAll('button').forEach(function (b) { b.onclick = function () { homePeriod = b.getAttribute('data-k'); if (homePeriod === 'day') selDay = M.asOf; renderHome(); }; });
   var on = $('pchips').querySelector('.on'); if (on && on.scrollIntoView) { try { on.scrollIntoView({ inline: 'center', block: 'nearest' }); } catch (e) { } }
   if (homePeriod === 'day') {
@@ -1121,7 +1173,7 @@ function renderHome() {
     $('dpick').onchange = function () { if (this.value) { selDay = this.value > asOf ? asOf : this.value; renderHome(); } };
     if ($('golast')) $('golast').onclick = function () { selDay = lastDay; renderHome(); };
   }
-  $('cp-rep').onclick = function () { copyImage(function () { return reportCanvas(R, S, P); }, 'รายงานยอดขาย-' + R.f + (R.f !== R.t ? '_' + R.t : '') + '.png', this); };
+  $('cp-rep').onclick = function () { copyImage(function () { return reportCanvas(R, S, P, Q); }, 'รายงานยอดขาย-' + R.f + (R.f !== R.t ? '_' + R.t : '') + '.png', this); };
   $('go-brief').onclick = function () { briefDay = homePeriod === 'day' ? selDay : null; go('brief'); };
   bindRows($('pg-home'));
   window.scrollTo(0, 0);
@@ -1145,7 +1197,7 @@ function rankList(arr, subFn, kind) {
 }
 
 /* ═════════════════ รูป "สรุปยอดขาย" สำหรับคัดลอก ═════════════════ */
-function reportCardHTML(R, S, P) {
+function reportCardHTML(R, S, P, Q) {
   var C = "font-family:'Sarabun',sans-serif;";
   var h = "<div style=\"width:540px;background:#fff;" + C + "color:#1a2340;line-height:normal\">";
   h += "<div style='background:linear-gradient(160deg,#1a3a8f,#2855b8);padding:22px 24px 46px;text-align:center'>";
@@ -1162,6 +1214,8 @@ function reportCardHTML(R, S, P) {
   h += "<div style='display:grid;grid-template-columns:1fr 1fr;gap:10px'>" +
     box('ยอดขายรวม', '฿' + fmtN(S.amt), '#1a3a8f', S.amt, P && P.amt) + box('จำนวนบิล', fmt0(S.n) + ' ใบ', '#1a3a8f', S.n, P && P.n) +
     box('เฉลี่ย/บิล', '฿' + fmt0(S.avg), '#0F6E56', S.avg, P && P.avg) + box('น้ำหนักรวม', fmt0(S.kg) + ' กก.', '#1a3a8f', S.kg, P && P.kg) + "</div>";
+  if (Q && Q.ok) h += "<div style='background:#E1F5EE;border-radius:14px;padding:12px 14px;margin-top:10px;display:flex;align-items:center;justify-content:space-between;gap:10px'><div><div style='font-size:12px;color:#0a6850'>💰 กำไร" + (Q.disc > 0 ? ' (หักส่วนลดแล้ว)' : '') + "</div><div style='font-size:24px;font-weight:800;color:" + (Q.net < 0 ? '#C0392B' : '#0F6E56') + "'>" + sBaht(Q.net) + "</div></div>" +
+    "<div style='text-align:right;font-size:13px;color:#0a6850;font-weight:700'>" + mgTxt(Q.mg) + " ของยอดขาย<br>" + pkgTxt(Q.pkg) + " ต่อ กก.<div style='font-size:11px;font-weight:500;color:#5b7f72;margin-top:2px'>คิดจาก " + Q.nC + "/" + Q.n + " บิลที่ใส่ทุนครบ</div></div></div>";   /* PROFIT v1 */
   if (P) h += "<div style='font-size:11px;color:#8896bb;text-align:center;margin-top:6px'>% = " + esc(R.cmp) + "</div>";
   var tot = S.catArr.reduce(function (s, x) { return s + x.amt; }, 0);
   if (tot) {
@@ -1181,7 +1235,7 @@ function reportCardHTML(R, S, P) {
   h += "<div style='text-align:center;font-size:11px;color:#aab3c8;margin-top:16px'>สร้างเมื่อ " + thaiDate(todayISO()) + " " + hm(Date.now()) + " น. · หลังบ้านดำรงค์</div>";
   return h + "</div></div>";
 }
-function reportCanvas(R, S, P) { return cardCanvas(reportCardHTML(R, S, P), 540); }
+function reportCanvas(R, S, P, Q) { return cardCanvas(reportCardHTML(R, S, P, Q), 540); }
 
 /* ═════════════════ หน้า 2: Brief ประจำวัน (แบบแอปหุ้น) ═════════════════ */
 var briefDay = null, briefMoverTab = 'up';
@@ -1376,7 +1430,8 @@ function briefCardHTML(d, S, PS, prevDay, gain, lose) {
     "<div style='font-size:34px;font-weight:800'>฿" + fmtN(S.amt) + "</div>" +
     "<div style='font-size:14px;font-weight:700;color:" + (up ? '#4ade80' : '#ff7b7b') + "'>" + (p === null ? 'ไม่มียอดวัน' + wdOf(prevDay) + 'ที่แล้ว' : (up ? '▲ +' : '▼ ') + p.toFixed(2) + '% <span style="color:#9fb3e0;font-weight:500">เทียบวัน' + wdOf(prevDay) + 'ที่แล้ว ' + thaiShort(prevDay) + ' (฿' + fmt0(PS.amt) + ')</span>') + "</div>" +
     "<div style='display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px;font-size:11px;color:#9fb3e0'>" +
-    ['บิล|' + S.n, 'ลูกค้า|' + S.nc, 'น้ำหนัก|' + fmt0(S.kg) + ' กก.', '฿/กก.|' + fmt0(S.kg ? S.pamt / S.kg : 0)].map(function (x) { var a = x.split('|'); return "<div>" + a[0] + "<div style='font-size:15px;font-weight:800;color:#fff'>" + a[1] + "</div></div>"; }).join('') + "</div></div>";
+    ['บิล|' + S.n, 'ลูกค้า|' + S.nc, 'น้ำหนัก|' + fmt0(S.kg) + ' กก.', '฿/กก.|' + fmt0(S.kg ? S.pamt / S.kg : 0)].map(function (x) { var a = x.split('|'); return "<div>" + a[0] + "<div style='font-size:15px;font-weight:800;color:#fff'>" + a[1] + "</div></div>"; }).join('') + "</div>" +
+    (function () { var Q = profitOf(d, d); return Q.ok ? "<div style='margin-top:10px;padding-top:10px;border-top:1px solid #23417e;font-size:13px;color:#9fb3e0'>💰 กำไร <b style='font-size:17px;color:" + (Q.net < 0 ? '#ff7b7b' : '#4ade80') + "'>" + sBaht(Q.net) + "</b> · " + mgTxt(Q.mg) + " · " + pkgTxt(Q.pkg) + "/กก. <span style='font-size:11px'>(ทุนครบ " + Q.nC + "/" + Q.n + " บิล)</span></div>" : ''; })() + "</div>";
   var sl = donutSlices(S);
   h += "<div style='background:#fff;color:#14213d;border-radius:16px;padding:14px;margin-top:12px'><div style='font-size:14px;font-weight:800;margin-bottom:6px'>🍩 สินค้าขายดีของวัน</div><div style='display:flex;gap:12px;align-items:center'><canvas class='bf-donut'></canvas><div style='flex:1;font-size:12.5px'>" +
     sl.map(function (x) { return "<div style='display:flex;align-items:center;gap:6px;padding:3px 0'><span style='width:10px;height:10px;border-radius:3px;background:" + x.c + ";flex:none'></span><span style='flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis'>" + esc(x.name) + "</span><b>" + x.pc.toFixed(0) + "%</b></div>"; }).join('') + "</div></div></div>";
@@ -1430,10 +1485,13 @@ function renderInsights() {
   if (up && up.d > 0) out.push({ ic: '🔥', cls: 'good', t: 'ขายดีขึ้น: ' + up.name, s: '30 วันล่าสุด ' + baht(up.c) + ' (' + (up.p ? '+' + Math.round(pct(up.c, up.p)) + '%' : 'ใหม่') + ')', prod: up.name });
   if (dn && dn.d < 0) out.push({ ic: '🧊', cls: 'bad', t: 'ขายลดลง: ' + dn.name, s: '30 วันล่าสุด ' + baht(dn.c) + ' จาก ' + baht(dn.p) + ' (' + Math.round(pct(dn.c, dn.p)) + '%)', prod: dn.name });
   if (fu.fresh.length) out.push({ ic: '🆕', cls: 'info', t: 'ลูกค้าใหม่ 30 วัน: ' + fu.fresh.length + ' ราย', s: fu.fresh.slice(0, 3).map(function (c) { return c.name; }).join(', '), go: 'cust' });
+  var LR = homeR && M.hasCost ? lineProfit(homeR.f, homeR.t) : null;   /* PROFIT v1 */
+  if (LR && LR.loss.length) out.unshift({ ic: '⚠️', cls: 'bad', t: 'ขายต่ำกว่าทุน ' + LR.loss.length + ' รายการ · ขาดทุน ' + baht(LR.loss.reduce(function (s, x) { return s + x.d; }, 0)), s: LR.loss.slice(0, 2).map(function (x) { return x.l.p + ' → ' + x.b.cust + ' (฿' + fmtN(x.l.price) + ' < ทุน ฿' + fmtN(x.l.uc) + ')'; }).join(', '), act: 'loss' });
   $('ins').innerHTML = out.length ? out.map(function (x) {
-    return '<div class="ins" ' + (x.prod ? 'data-prod="' + esc(x.prod) + '"' : 'data-go="' + x.go + '"') + '><div class="ic ' + x.cls + '">' + x.ic + '</div><div><div class="t">' + esc(x.t) + '</div><div class="s">' + esc(x.s) + '</div></div></div>';
+    return '<div class="ins" ' + (x.act ? 'data-act="' + x.act + '"' : x.prod ? 'data-prod="' + esc(x.prod) + '"' : 'data-go="' + x.go + '"') + '><div class="ic ' + x.cls + '">' + x.ic + '</div><div><div class="t">' + esc(x.t) + '</div><div class="s">' + esc(x.s) + '</div></div></div>';
   }).join('') : '<div class="empty">ไม่มีเรื่องผิดปกติ 👍</div>';
   bindRows($('ins'));
+  $('ins').querySelectorAll('[data-act="loss"]').forEach(function (e) { kbd(e); e.onclick = function () { openLoss(homeR.title, LR.loss); }; });
 }
 
 function tile(l, v, s) { return '<div class="card tile"><div class="lbl">' + l + '</div><div class="val num">' + v + '</div>' + (s ? '<div class="sub">' + s + '</div>' : '') + '</div>'; }
@@ -1641,6 +1699,8 @@ function openCust(name) {
   h += '<div class="sec-t">ยอดซื้อรายเดือน</div><div class="card"><div id="ch-cust"></div><div class="grid g3" style="margin-top:10px;font-size:14px">' +
     '<div>ซื้อรวม<br><b class="num">' + baht(c.total) + '</b></div><div>สั่งไปแล้ว<br><b>' + c.dayList.length + ' วัน (' + c.bills.length + ' บิล)</b></div><div>ล่าสุด<br><b>' + thaiDate(c.last) + '</b> <span style="color:var(--muted)">(' + since + ' วันก่อน)</span></div>' +
     (c.gap != null ? '<div>ปกติสั่งทุก<br><b>~' + fmtN(c.gap) + ' วัน</b></div>' : '') + '<div>ลูกค้าตั้งแต่<br><b>' + thaiDate(c.first) + '</b></div>' + (c.prov ? '<div>จังหวัด<br><b>' + esc(c.prov) + '</b></div>' : '') + '</div></div>';
+  if (M.hasCost) { var CPx = custProfit(addDays(asOf, -29), asOf).filter(function (x) { return x.name === c.name; })[0];   /* PROFIT v1 */
+    if (CPx) h += '<div class="sec-t">💰 กำไร 30 วัน</div><div class="card"><div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap"><div class="num" style="font-size:24px;font-weight:800' + (CPx.net < 0 ? ';color:var(--bad)' : '') + '">' + sBaht(CPx.net) + '</div><div style="display:flex;gap:6px;flex-wrap:wrap"><span class="pchip">' + mgTxt(CPx.mg) + '</span><span class="pchip">' + pkgTxt(CPx.pkg) + ' <small>/กก.</small></span></div></div><div class="hint" style="margin-top:6px">ทุนครบ ' + CPx.nC + '/' + CPx.n + ' บิล · หักส่วนลดแล้ว</div></div>'; }
   var top = custTopItems(c, 8);
   h += '<div class="sec-t">สินค้าที่ซื้อประจำ</div><div class="tblwrap"><table class="tbl"><tr><th>สินค้า</th><th class="r">ครั้ง</th><th class="r">กก.รวม</th><th class="r">ราคาล่าสุด</th></tr>' +
     top.map(function (x) { return '<tr><td>' + esc(x.name) + '</td><td class="r">' + x.times + '</td><td class="r num">' + fmtN(x.qty) + '</td><td class="r num">' + fmtN(x.lastPrice) + '<br><span style="font-size:11.5px;color:var(--muted)">' + thaiShort(x.lastIso) + '</span></td></tr>'; }).join('') + '</table></div>';
@@ -1664,10 +1724,11 @@ function openCust(name) {
 }
 
 /* ═════════════════ หน้า 4: ลูกค้าที่ควรติดตาม ═════════════════ */
-var custTab = 'follow', custQ = '';
+var custTab = 'follow', custQ = '', custPfWin = 30;
 function renderCust() {
   var fu = followUps();
-  var h = '<h2>ลูกค้า</h2><div class="seg" id="ctab"><button data-t="follow">ควรติดตาม</button><button data-t="all">ลูกค้าทั้งหมด</button></div><div id="cbody"></div>';
+  var h = '<h2>ลูกค้า</h2><div class="seg" id="ctab"><button data-t="follow">ควรติดตาม</button><button data-t="all">ลูกค้าทั้งหมด</button>' + (M.hasCost ? '<button data-t="profit">💰 กำไร</button>' : '') + '</div><div id="cbody"></div>';
+  if (custTab === 'profit' && !M.hasCost) custTab = 'follow';
   $('pg-cust').innerHTML = h;
   $('ctab').querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-t') === custTab); b.onclick = function () { custTab = b.getAttribute('data-t'); renderCust(); }; });
   var x = '';
@@ -1679,10 +1740,20 @@ function renderCust() {
     x += group('🆕 ลูกค้าใหม่ (30 วัน)', 'ดูแลให้กลับมาซื้อซ้ำ', fu.fresh, false);
     x += '<details class="more"><summary>⚫ หายไปนานเกิน 90 วัน (' + fu.gone.length + ' ราย) ›</summary>' + fu.gone.map(fuCard).join('') + '</details>';
     x += '<details class="more"><summary>ลูกค้าซื้อนานๆ ครั้ง / ซื้อไม่ถึง 3 ครั้ง (' + fu.rare.length + ' ราย) ›</summary><div class="list">' + fu.rare.map(function (c) { return '<div class="row" data-cust="' + esc(c.name) + '"><div class="main"><div class="t">' + esc(c.name) + '</div><div class="s">ซื้อ ' + c.dayList.length + ' ครั้ง · ล่าสุด ' + thaiDate(c.last) + ' (' + c.since + ' วันก่อน)</div></div><div class="r"><div class="a num" style="font-size:15px">' + baht(c.total) + '</div></div></div>'; }).join('') + '</div></details>';
+  } else if (custTab === 'profit') {   /* PROFIT v1 */
+    var cf = addDays(M.asOf, -(custPfWin - 1)), CP = custProfit(cf, M.asOf), QC = profitOf(cf, M.asOf);
+    x += '<div class="seg" id="cpwin"><button data-w="7">7 วัน</button><button data-w="30">30 วัน</button><button data-w="90">90 วัน</button></div>';
+    x += '<div class="sec-row"><div class="sec-t">กำไรตามลูกค้า <small>' + thaiShort(cf) + '–' + thaiShort(M.asOf) + '</small></div><div class="seg mini" role="group" aria-label="เรียงตาม"><button data-pfs="gp">กำไรมากสุด</button><button data-pfs="mg">% ต่ำสุด</button></div></div>';
+    x += '<p class="hint" style="margin:-2px 2px 8px">เหมือนแท็บกำไรของระบบบิล: นับเฉพาะบิลที่ใส่ทุนครบ หักส่วนลดแล้ว · % = กำไร ÷ ยอดบิล' + (QC.n ? ' · ทุนครบ ' + QC.nC + '/' + QC.n + ' บิล' : '') + '</p>';
+    x += pfTable(CP.map(function (c) { return { name: c.name, amt: c.rev, kg: c.kg, gp: c.net, mg: c.mg, pkg: c.pkg, nTxt: c.nC + (c.nC < c.n ? '/' + c.n : '') + ' บิล' + (c.nC < c.n ? ' (<span class="pend">รอทุน ' + (c.n - c.nC) + '</span>)' : '') }; }), 'cust');
   } else {
     x += '<input class="search" id="cq" placeholder="ค้นหาชื่อลูกค้า" value="' + esc(custQ) + '"><div class="list" id="clist"></div>';
   }
   $('cbody').innerHTML = x;
+  if (custTab === 'profit') {
+    $('cpwin').querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', +b.getAttribute('data-w') === custPfWin); b.onclick = function () { custPfWin = +b.getAttribute('data-w'); renderCust(); }; });
+    bindPf($('cbody'), renderCust); bindRows($('cbody')); return;
+  }
   if (custTab === 'all') {
     var draw = function () {
       var q = custQ.trim().toLowerCase();
@@ -1726,6 +1797,20 @@ function renderProd() {
   h += '<div class="note" style="background:#eef2fb;color:var(--ink2)">เทียบ ' + thaiShort(T.curF) + '–' + thaiShort(T.asOf) + ' กับ ' + thaiShort(T.prevF) + '–' + thaiShort(T.prevT) + ' (ช่วงก่อนหน้าที่ยาวเท่ากัน)</div>';
   h += '<div class="sec-t">ตามหมวด</div><div class="tblwrap"><table class="tbl"><tr><th>หมวด</th><th class="r">ยอดช่วงนี้</th><th class="r">กก.</th><th class="r">เปลี่ยนแปลง</th></tr>' +
     T.cats.map(function (c) { return '<tr><td><b>' + esc(c.name) + '</b></td><td class="r num">' + baht(c.c) + '</td><td class="r num">' + fmtN(Math.round(c.cq)) + '</td><td class="r">' + chg(c.c, c.p) + '</td></tr>'; }).join('') + '</table></div>';
+  var pfH = '', LP = null;
+  if (M.hasCost) {   /* PROFIT v1 */
+
+    LP = lineProfit(T.curF, T.asOf); _supCache = { sups: LP.sups, title: thaiShort(T.curF) + ' – ' + thaiShort(T.asOf) };
+    var pfC = LP.tot.amt ? LP.tot.costed / LP.tot.amt : 0;
+    pfH += '<div class="sec-row" style="margin-top:6px"><div class="sec-t">💰 กำไรตามสินค้า <small>' + thaiShort(T.curF) + '–' + thaiShort(T.asOf) + '</small></div><div class="seg mini" role="group" aria-label="เรียงตาม"><button data-pfs="gp">กำไรมากสุด</button><button data-pfs="mg">% ต่ำสุด</button></div></div>';
+    pfH += '<p class="hint" style="margin:-2px 2px 8px">นับทุกรายการที่มีทุน (ทุนครบ ' + Math.round(pfC * 100) + '% ของยอดสินค้า) · ก่อนหักส่วนลด · % = กำไร ÷ ยอดขาย · ฿/กก. = กำไรต่อกิโล</p>';
+    pfH += pfTable(LP.prods, 'prod', 20);
+    pfH += '<div class="sec-t">🏭 กำไรตามซัพ</div><p class="hint" style="margin:-4px 2px 8px">ซัพ = ที่สั่งแพใน POS วันนั้น (สั่งหลายเจ้า ใช้เจ้าที่สั่งมากสุด) → ไม่ได้สั่ง ใช้ซัพประจำของสินค้า · แตะเพื่อดูรายสินค้า</p>' + pfTable(LP.sups, 'sup');
+    if (LP.loss.length) pfH += '<div class="sec-t">⚠️ ขายต่ำกว่าทุน <small>' + LP.loss.length + ' รายการ · ขาดทุน ' + baht(LP.loss.reduce(function (s, x) { return s + x.d; }, 0)) + '</small></div><div class="list">' + LP.loss.slice(0, 8).map(function (x) {
+      return '<div class="row lossrow" data-cust="' + esc(x.b.cust) + '"><div class="main"><div class="t" style="font-size:14.5px">' + esc(x.l.p) + ' · ' + esc(x.b.cust) + '</div><div class="s">' + thaiShort(x.b.iso) + ' · ขาย ฿' + fmtN(x.l.price) + ' / ทุน ฿' + fmtN(x.l.uc) + ' × ' + fmtN(x.l.qty) + ' กก.</div></div><div class="r"><div class="a num" style="font-size:15px">−' + baht(x.d) + '</div></div><div class="chev" aria-hidden="true">›</div></div>';
+    }).join('') + (LP.loss.length > 8 ? '<button class="btn sec" id="loss-all" style="margin-top:8px">ดูทั้งหมด ' + LP.loss.length + ' รายการ</button>' : '') + '</div>';
+  }
+  h += pfH;
   var min = prodWin === 7 ? 1500 : prodWin === 30 ? 5000 : 12000;
   var big = T.arr.filter(function (x) { return x.c >= min || x.p >= min; });
   var up = big.filter(function (x) { return x.d > 0; }).sort(function (a, b) { return b.d - a.d; }).slice(0, 12);
@@ -1734,6 +1819,7 @@ function renderProd() {
   h += '<div><div class="sec-t">📉 ขายลดลง</div><div class="list">' + (dn.length ? dn.map(prodRow).join('') : '<div class="empty">ไม่มี</div>') + '</div></div></div>';
   h += '<p class="hint" style="margin-top:12px">แสดงเฉพาะสินค้าที่มียอด ≥ ' + baht(min) + ' ในช่วงใดช่วงหนึ่ง · ชื่อสินค้าที่พิมพ์ต่างกันในบิล (เช่น "เจาะ กลาง" / "หมึกเจาะ กลาง") ยังนับแยกกัน</p>';
   $('pg-prod').innerHTML = h;
+  if (M.hasCost) { bindPf($('pg-prod'), renderProd); if ($('loss-all')) $('loss-all').onclick = function () { openLoss(thaiShort(T.curF) + ' – ' + thaiShort(T.asOf), LP.loss); }; }
   $('pwin').querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', +b.getAttribute('data-w') === prodWin); b.onclick = function () { prodWin = +b.getAttribute('data-w'); renderProd(); }; });
   bindRows($('pg-prod'));
 }
@@ -1756,7 +1842,10 @@ function openProd(name) {
   var cs = Object.keys(cust).map(function (k) { return cust[k]; });
   var buyers = cs.filter(function (x) { return x.cur > 0; }).sort(function (a, b) { return b.cur - a.cur; }).slice(0, 10);
   var stopped = cs.filter(function (x) { return x.cur === 0 && x.prev > 0; }).sort(function (a, b) { return b.prev - a.prev; });
-  var h = '<div class="sec-t" style="margin-top:4px">ยอดรายสัปดาห์ (12 สัปดาห์)</div><div class="card"><div id="ch-prod"></div></div>';
+  var h = '';
+  if (M.hasCost) { var PP = lineProfit(c30, asOf).prods.filter(function (x) { return x.name === name; })[0];   /* PROFIT v1 */
+    if (PP) h += '<div class="card"><div class="pf-row" style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap"><div><div style="font-size:13px;color:var(--ink2);font-weight:700">💰 กำไร 30 วัน <span style="font-weight:500;color:var(--muted)">ก่อนหักส่วนลด</span></div><div class="num" style="font-size:24px;font-weight:800' + (PP.gp < 0 ? ';color:var(--bad)' : '') + '">' + sBaht(PP.gp) + '</div></div><div style="display:flex;gap:6px;flex-wrap:wrap"><span class="pchip">' + mgTxt(PP.mg) + '</span><span class="pchip">' + pkgTxt(PP.pkg) + ' <small>/กก.</small></span></div></div>' + (PP.cov < 0.999 ? '<div class="hint" style="margin-top:6px">ทุนครบ ' + Math.round(PP.cov * 100) + '% ของยอดสินค้านี้</div>' : '') + '</div>'; }
+  h += '<div class="sec-t" style="margin-top:4px">ยอดรายสัปดาห์ (12 สัปดาห์)</div><div class="card"><div id="ch-prod"></div></div>';
   h += '<div class="sec-t">💡 เคยซื้อเมื่อเดือนก่อน แต่ 30 วันนี้ยังไม่ซื้อ <small>' + stopped.length + ' ราย — น่าโทรเสนอ</small></div><div class="list">' + (stopped.length ? stopped.slice(0, 15).map(function (x) {
     return '<div class="row" data-cust="' + esc(x.name) + '"><div class="main"><div class="t">' + esc(x.name) + '</div><div class="s">ซื้อสินค้านี้ล่าสุด ' + thaiDate(x.last) + '</div></div><div class="r"><div class="a num" style="font-size:15px">' + baht(x.prev) + '</div><div class="s">30 วันก่อนหน้า</div></div><div class="chev">›</div></div>';
   }).join('') : '<div class="empty">ไม่มี</div>') + '</div>';
@@ -1765,6 +1854,217 @@ function openProd(name) {
     barChart(root.querySelector('#ch-prod'), wk.map(function (w) { return { v: w.amt, lbl: (+w.f.slice(8)) + '/' + (+w.f.slice(5, 7)), tip: 'สัปดาห์ ' + thaiShort(w.f) + ' – ' + thaiShort(addDays(w.f, 6)), sub: fmtN(Math.round(w.kg)) + ' กก.' + (w.kg ? ' · เฉลี่ย ฿' + fmtN(Math.round(w.amt / w.kg)) + '/กก.' : '') }; }), { h: 170, label: 'ยอดรายสัปดาห์' });
     bindRows(root);
   });
+}
+
+/* ═════════════════ กำไร (PROFIT v1) ═════════════════
+   ใช้สูตรเดียวกับแท็บ 📈 กำไร ของระบบบิล (getBillProfit + renderProfitSummary) ตัวเลขต้องตรงกันทุกบาท
+   ทุน = getItemCost ของบิลที่ห่อด้วย BILL-PRODDB v1.4 + PRODKIT v1.4 (ย้ายมาอ่านจากข้อมูลที่โหลด แทน localStorage) */
+function costKit(D) {
+  var ZW = /[​-‍﻿]/g;
+  function clean(t) { return String(t == null ? '' : t).normalize('NFKC').replace(ZW, '').replace(/ํา/g, 'ำ').replace(/\s+/g, ' ').trim(); }
+  function sk(t) { return clean(t).toLocaleLowerCase('th').replace(/[‐‑‒–—−]/g, '-').replace(/\s+/g, ''); }
+  function num(x) { var v = Number(String(x == null ? '' : x).replace(/,/g, '')); return isFinite(v) ? v : 0; }
+  function isFee(p) { if (!p) return true; var t = String(p.code || p.name || ''); return p.category === 'ค่าส่ง' || /ค่าส่ง|ค่าขนส่ง|ขนส่ง|กล่อง|ส่วนลด/.test(t); }
+  function okv(v) { return v !== undefined && v !== null && v !== '' && !isNaN(v); }
+  function has(v) { return v !== undefined && v !== null && v !== ''; }
+  var CT = D.prodcat || null, master = !!(CT && CT.master && CT.master.on), costFrom = (CT && CT.master && CT.master.costFrom) || '2026-12-05';
+  var recs = (Array.isArray(D.prods) ? D.prods : []).filter(function (r) { return r && r.id && r.key; });
+  var bk = new Map(); recs.forEach(function (r) { bk.set(r.key, r); });
+  function finalOf(r) { var hop = 0; while (r && r.mergedInto && hop++ < 6) { var t = bk.get(r.mergedInto); if (!t) return { key: r.mergedInto, rec: null }; r = t; } return r ? { key: r.key, rec: r } : null; }
+  var ix = new Map(), put = function (name, key) { var k = sk(name); if (k && !ix.has(k)) ix.set(k, key); };
+  var fk = recs.map(function (r) { var f = finalOf(r); return [r, f ? f.key : r.key]; });
+  ['key', 'code', 'name', 'orig', 'full'].forEach(function (fld) { fk.forEach(function (x) { put(x[0][fld], x[1]); }); });
+  (Array.isArray(D.prices) ? D.prices : []).forEach(function (p) { if (!p || isFee(p)) return; var key = p.pk || sk(p.code || p.name); put(p.code, key); put(p.name, key); });
+  function keyOf(name) { var k = sk(name); if (!k) return ''; var v = ix.get(k); if (!v) return k; var r = bk.get(v), f = r ? finalOf(r) : null; return f ? f.key : v; }
+  function costAt(r, d) { var hit = null; (r && Array.isArray(r.costs) ? r.costs : []).forEach(function (c) { if (c && c.from && c.from <= d && num(c.cost) > 0 && (!hit || c.from > hit.from || (c.from === hit.from && (c.at || '') >= (hit.at || '')))) hit = c; }); return hit; }
+  var cm = {};
+  function costOf(name, d) {
+    if (!name || !d) return null;
+    if (!Object.prototype.hasOwnProperty.call(cm, name)) { var k = keyOf(name), r = k ? bk.get(k) : null; cm[name] = r && Array.isArray(r.costs) && r.costs.length ? r : null; }
+    var hit = costAt(cm[name], d); return hit ? { cost: num(hit.cost), from: hit.from, exact: hit.from === d } : null;
+  }
+  var BC = D.billcost || {}, DC = D.cost || {}, FC = D.fixcost || {};
+  function legacy(uid, iso, name) {
+    if (BC[uid] && has(BC[uid][name])) return Number(BC[uid][name]);
+    if (iso && DC[iso] && has(DC[iso][name])) return Number(DC[iso][name]);
+    if (has(FC[name])) return Number(FC[name]);
+    return null;
+  }
+  function itemCost(uid, iso, name) {
+    if (!master) return legacy(uid, iso, name);
+    if (BC[uid] && okv(BC[uid][name])) return Number(BC[uid][name]);
+    var d = costOf(name, iso); if (d && (d.exact || iso >= costFrom)) return d.cost;
+    var v = legacy(uid, iso, name); if (v !== null && v !== undefined) return v;
+    return d ? d.cost : null;
+  }
+  /* ซัพของสินค้า: สั่งแพใน POS วันนั้น (สั่งมากสุด) → ซัพประจำ — เหมือนหน้าราคาสินค้า แต่จับด้วยชื่อสินค้า (บิลไม่มีรหัส POS) */
+  var P = D.pos || {}, supName = {}, prodKey = {}, pref = {}, buy = {};
+  (P.suppliers || []).forEach(function (x) { if (x && x.id) supName[x.id] = x.name || 'ซัพ'; });
+  (P.products || []).forEach(function (x) { if (!x || !x.id) return; var k = keyOf(x.name); prodKey[x.id] = k; if (x.preferredSupplierId && supName[x.preferredSupplierId] && !pref[k]) pref[k] = x.preferredSupplierId; });
+  (P.purchases || []).forEach(function (x) {
+    if (!x || !x.date || x.voidedAt || !(num(x.qty) > 0)) return; var k = prodKey[x.productId]; if (!k) return;
+    var day = buy[x.date] || (buy[x.date] = {}), a = day[k] || (day[k] = {}); a[x.supplierId] = (a[x.supplierId] || 0) + num(x.qty);
+  });
+  function supOf(name, iso) {
+    var k = keyOf(name), a = buy[iso] && buy[iso][k];
+    if (a) { var best = null; Object.keys(a).forEach(function (sid) { if (!best || a[sid] > a[best]) best = sid; }); if (best) return { id: best, src: 'ordered' }; }
+    if (pref[k]) return { id: pref[k], src: 'pref' };
+    return { id: '', src: 'none' };
+  }
+  return { itemCost: itemCost, keyOf: keyOf, supOf: supOf, supName: function (id) { return id && supName[id] ? supName[id] : 'ไม่ระบุซัพ'; }, master: master, costFrom: costFrom };
+}
+function billDisc(raw) { var d = 0; if (raw && raw.discAmt && raw.discAmt > 0) d = Number(raw.discAmt); else if (raw && raw.billDisc && raw.billDisc > 0) d = Number(raw.billDisc); return Math.round(d * 100) / 100; }
+function billProfit(b, CK) {
+  var rev = 0, cost = 0, miss = [], n = 0;
+  b.lines.forEach(function (l) {
+    if (l.cat === 'ค่าส่ง') { l.uc = null; return; }   /* กล่องคิดกำไร (มีทุนคงที่) แต่ค่าส่งไม่คิด (ส่งต่อขนส่ง) */
+    n++; rev += l.total;
+    var uc = CK.itemCost(b.uid, b.iso, l.name); l.uc = uc;
+    if (uc === null) miss.push(l.name); else cost += uc * (l.qty || 0);
+  });
+  return { rev: rev, cost: cost, gp: rev - cost, has: n > 0 && miss.length === 0, miss: miss, disc: billDisc(b.raw) };
+}
+function firstCostDay(bills) { for (var i = 0; i < bills.length; i++) if (bills[i].pf && bills[i].pf.has && bills[i].pf.cost > 0) return bills[i].iso; return null; }
+/* กำไรของช่วง (เหมือนสรุปกำไรในบิล: นับเฉพาะบิลที่ใส่ทุนครบ) */
+function profitOf(f, t) {
+  var o = { n: 0, nC: 0, all: 0, rev: 0, cogs: 0, gp: 0, disc: 0, kg: 0, pend: [], pendRev: 0, days: {} };
+  if (!f || !M.hasCost) return fin(o);
+  M.bills.forEach(function (b) {
+    if (b.iso < f || b.iso > t) return;
+    var p = b.pf, d = o.days[b.iso] || (o.days[b.iso] = { all: 0, rev: 0, net: 0, n: 0, nC: 0 });
+    o.n++; o.all += b.grand; d.all += b.grand; d.n++;
+    if (p.has) { o.nC++; d.nC++; o.rev += b.grand; o.cogs += p.cost; o.gp += p.gp; o.disc += p.disc; o.kg += b.kg; d.rev += b.grand; d.net += p.gp - p.disc; }
+    else if (p.rev > 0) { o.pend.push(b); o.pendRev += b.grand; }
+  });
+  return fin(o);
+  function fin(o) { o.net = o.gp - o.disc; o.cov = o.all ? o.rev / o.all : 0; o.mg = o.rev ? o.net / o.rev * 100 : null; o.pkg = o.kg ? o.net / o.kg : null; o.ok = o.nC > 0; return o; }
+}
+var COV_OK = 0.8;   /* ทุนครบไม่ถึง 80% ของยอด → ไม่เทียบ % กับช่วงก่อน · แท่งกราฟจาง */
+function mgTxt(m) { return m === null || m === undefined ? '–' : (Math.abs(m) < 10 ? m.toFixed(1) : m.toFixed(0)) + '%'; }
+function pkgTxt(v) { return v === null || v === undefined ? '–' : (v < 0 ? '−' : '') + '฿' + fmtN(Math.round(Math.abs(v) * 10) / 10); }
+function sBaht(v) { return (v < 0 ? '−' : '') + baht(Math.abs(v)); }
+/* กำไรระดับรายการ (สินค้า/ซัพ/ขายต่ำกว่าทุน) — นับทุกรายการที่มีทุน แม้บิลยังไม่ครบ · ก่อนหักส่วนลด */
+function lineProfit(f, t) {
+  var prods = {}, sups = {}, loss = [], tot = { amt: 0, costed: 0 };
+  if (!M.hasCost) return { prods: [], sups: [], loss: [], tot: tot };
+  M.bills.forEach(function (b) {
+    if (b.iso < f || b.iso > t) return;
+    b.lines.forEach(function (l) {
+      if (!isProd(l)) return;
+      var x = prods[l.p] || (prods[l.p] = { name: l.p, cat: l.cat, amt: 0, cAmt: 0, cost: 0, kg: 0, cKg: 0 });
+      x.amt += l.total; x.kg += l.qty; tot.amt += l.total;
+      if (l.uc === null || l.uc === undefined) return;
+      x.cAmt += l.total; x.cost += l.uc * l.qty; x.cKg += l.qty; tot.costed += l.total;
+      var su = M.CK.supOf(l.name, b.iso), sid = su.id || '_none';
+      var s = sups[sid] || (sups[sid] = { id: sid, name: M.CK.supName(su.id), amt: 0, cost: 0, kg: 0, prods: {}, pref: 0, ord: 0 });
+      s.amt += l.total; s.cost += l.uc * l.qty; s.kg += l.qty; if (su.src === 'pref') s.pref += l.total; else if (su.src === 'ordered') s.ord += l.total;
+      var sp = s.prods[l.p] || (s.prods[l.p] = { name: l.p, amt: 0, cost: 0, kg: 0 }); sp.amt += l.total; sp.cost += l.uc * l.qty; sp.kg += l.qty;
+      if (l.uc > 0 && l.price > 0 && l.price < l.uc - 0.001) loss.push({ b: b, l: l, d: (l.uc - l.price) * l.qty });
+    });
+  });
+  function fin(x) { x.gp = (x.cAmt != null ? x.cAmt : x.amt) - x.cost; var base = x.cAmt != null ? x.cAmt : x.amt, kg = x.cKg != null ? x.cKg : x.kg; x.mg = base ? x.gp / base * 100 : null; x.pkg = kg ? x.gp / kg : null; x.cov = x.cAmt != null && x.amt ? x.cAmt / x.amt : 1; return x; }
+  var P = Object.keys(prods).map(function (k) { return fin(prods[k]); }).filter(function (x) { return x.cAmt > 0; });
+  var S = Object.keys(sups).map(function (k) { var s = fin(sups[k]); s.prodArr = Object.keys(s.prods).map(function (q) { return fin(s.prods[q]); }).sort(function (a, b) { return b.gp - a.gp; }); return s; });
+  loss.sort(function (a, b) { return b.d - a.d; });
+  return { prods: P, sups: S, loss: loss, tot: tot };
+}
+/* กำไรรายลูกค้า (บิลที่ทุนครบ หักส่วนลด — เหมือนยอดรวม) */
+function custProfit(f, t) {
+  var cs = {};
+  M.bills.forEach(function (b) {
+    if (b.iso < f || b.iso > t) return;
+    var c = cs[b.cust] || (cs[b.cust] = { name: b.cust, n: 0, nC: 0, rev: 0, net: 0, kg: 0, all: 0 });
+    c.n++; c.all += b.grand;
+    if (b.pf.has) { c.nC++; c.rev += b.grand; c.net += b.pf.gp - b.pf.disc; c.kg += b.kg; }
+  });
+  return Object.keys(cs).map(function (k) { var c = cs[k]; c.mg = c.rev ? c.net / c.rev * 100 : null; c.pkg = c.kg ? c.net / c.kg : null; c.cov = c.all ? c.rev / c.all : 0; return c; }).filter(function (c) { return c.nC > 0; });
+}
+function covLine(Q) {
+  return '<div class="covbar" aria-hidden="true"><i style="width:' + Math.round(Q.cov * 100) + '%"></i></div>' +
+    'คิดจาก ' + Q.nC + '/' + Q.n + ' บิล · ' + Math.round(Q.cov * 100) + '% ของยอดขาย' + (Q.pend.length ? ' · <span class="pend">' + Q.pend.length + ' บิลรอใส่ทุน ›</span>' : ' · ทุนครบทุกบิล');
+}
+/* การ์ดกำไรหน้าแรก */
+function profitCardHTML(R, Q, QP) {
+  if (!M.hasCost) return '';
+  var h = '<div class="card pf" id="pf-card" role="button" tabindex="0" aria-label="ดูรายละเอียดกำไร">';
+  if (!Q.ok) {
+    h += '<div class="lbl">💰 กำไร</div><div class="pf-empty" style="margin-top:4px">' + (Q.n ? 'ยังไม่มีบิลที่ใส่ทุนครบในช่วงนี้' + (Q.pend.length ? ' · <span class="pend">' + Q.pend.length + ' บิลรอใส่ทุน ›</span>' : '') : 'ไม่มีบิลในช่วงนี้') +
+      (M.costStart && R.t < M.costStart ? '<br>เริ่มมีข้อมูลทุนตั้งแต่ ' + thaiDate(M.costStart) : '') + '</div></div>';
+    return h;
+  }
+  h += '<div class="pf-row"><div><div class="lbl">💰 กำไร' + (Q.disc > 0 ? '<small>หักส่วนลดแล้ว</small>' : '') + '</div><div class="pf-big num' + (Q.net < 0 ? ' neg' : '') + '">' + sBaht(Q.net) + '</div></div>' +
+    '<div class="pf-u"><span class="pchip">' + mgTxt(Q.mg) + ' <small>ของยอดขาย</small></span><span class="pchip">' + pkgTxt(Q.pkg) + ' <small>/กก.</small></span></div></div>';
+  if (QP && QP.ok && QP.net > 0 && Q.cov >= COV_OK && QP.cov >= COV_OK) h += '<div class="pf-cmp">' + chg(Q.net, QP.net) + '<span>' + esc(R.cmp) + ' (' + sBaht(QP.net) + ' · ' + mgTxt(QP.mg) + ')</span></div>';
+  else if (QP && R.pf) h += '<div class="pf-cmp"><span>ยังไม่เทียบกับช่วงก่อน — ข้อมูลทุนยังไม่ครบพอ</span></div>';
+  h += '<div class="pf-cov">' + covLine(Q) + '</div></div>';
+  return h;
+}
+/* กราฟกำไร (ค่าตามช่วงเดียวกับกราฟยอดขาย) */
+function profitSeries(R) {
+  var base = seriesOf(R), Q = profitOf(R.k === 'day' ? addDays(R.f, -13) : R.f, R.t), days = Q.days;
+  return base.map(function (d) {
+    var keys = [];
+    if (/^\d{4}-\d{2}-\d{2}$/.test(d.key)) { if (R.gran === 'week' && R.k !== 'day') { for (var i = 0; i < 7; i++) keys.push(addDays(d.key, i)); } else keys.push(d.key); }
+    else Object.keys(days).forEach(function (k) { if (k.slice(0, 7) === d.key) keys.push(k); });
+    var all = 0, rev = 0, net = 0, n = 0, nC = 0;
+    keys.forEach(function (k) { var x = days[k]; if (!x || k < R.f && R.k !== 'day' || k > R.t) return; all += x.all; rev += x.rev; net += x.net; n += x.n; nC += x.nC; });
+    var cov = all ? rev / all : 0;
+    return { key: d.key, v: net, lbl: d.lbl, tip: d.tip, hl: d.hl, dim: !d.hl && n > 0 && cov < COV_OK,
+      sub: n ? (nC ? 'margin ' + mgTxt(rev ? net / rev * 100 : null) + ' · ' : '') + 'ทุนครบ ' + nC + '/' + n + ' บิล' : 'ไม่มีบิล' };
+  });
+}
+/* รายละเอียดกำไร (แตะการ์ด) */
+function openProfit(R) {
+  var Q = profitOf(R.f, R.t), h = '';
+  function box(l, v, cls) { return '<div class="card tile"><div class="lbl">' + l + '</div><div class="val num' + (cls ? ' ' + cls : '') + '">' + v + '</div></div>'; }
+  h += '<div class="grid g2">' + box('ยอดขาย (บิลที่ทุนครบ)', baht(Q.rev)) + box('ต้นทุน', baht(Q.cogs)) + (Q.disc > 0 ? box('ส่วนลด', baht(Q.disc)) : '') + box('กำไร' + (Q.disc > 0 ? 'สุทธิ' : '') + ' · ' + mgTxt(Q.mg), sBaht(Q.net), Q.net < 0 ? 'neg' : '') + '</div>';
+  h += '<p class="hint" style="margin:8px 2px 0">สูตรเดียวกับแท็บ 📈 กำไร ในระบบบิล: กำไร = ยอดสินค้า (ไม่รวมค่าส่ง) − ทุน − ส่วนลด · นับเฉพาะบิลที่ใส่ทุนครบทุกรายการ · % = กำไร ÷ ยอดบิล</p>';
+  var ds = Object.keys(Q.days).sort().reverse();
+  if (ds.length > 1) h += '<div class="sec-t">รายวัน</div><div class="tblwrap"><table class="tbl"><tr><th>วันที่</th><th class="r">บิล</th><th class="r">ยอดขาย</th><th class="r">กำไร</th><th class="r">%</th></tr>' + ds.map(function (k) {
+    var x = Q.days[k]; return '<tr><td>' + thaiShort(k) + (x.nC < x.n ? ' <span class="badge b-warn">รอ ' + (x.n - x.nC) + '</span>' : '') + '</td><td class="r">' + x.nC + (x.nC < x.n ? '/' + x.n : '') + '</td><td class="r num">' + (x.rev ? baht(x.rev) : '–') + '</td><td class="r num' + (x.net < 0 ? ' neg' : '') + '">' + (x.nC ? sBaht(x.net) : '–') + '</td><td class="r">' + (x.rev ? mgTxt(x.net / x.rev * 100) : '–') + '</td></tr>';
+  }).join('') + '</table></div>';
+  if (Q.pend.length) {
+    h += '<div class="sec-t">📌 บิลรอใส่ทุน <small>' + Q.pend.length + ' บิล · ' + baht(Q.pendRev) + ' — ใส่ทุนได้ที่ระบบบิล (💰 ใส่ต้นทุน) หรือหน้าราคาสินค้า</small></div><div class="list">' +
+      Q.pend.slice().sort(function (a, b) { return a.iso < b.iso ? 1 : -1; }).slice(0, 40).map(function (b) {
+        return '<div class="row" data-cust="' + esc(b.cust) + '"><div class="main"><div class="t" style="font-size:14.5px">' + esc(b.cust) + ' <span style="font-weight:500;color:var(--muted);font-size:12.5px">' + thaiShort(b.iso) + ' · ' + esc(b.no) + '</span></div><div class="s">ยังไม่มีทุน: ' + esc(b.pf.miss.join(', ')) + '</div></div><div class="r"><div class="a num" style="font-size:15px">' + baht(b.grand) + '</div></div></div>';
+      }).join('') + '</div>';
+  }
+  openSheet('💰 กำไร', esc(R.title), h, function (root) { bindRows(root); });
+}
+/* ขายต่ำกว่าทุน */
+function openLoss(title, loss) {
+  var tot = loss.reduce(function (s, x) { return s + x.d; }, 0);
+  var h = '<p class="hint" style="margin:0 2px 10px">ราคาขายต่อหน่วยต่ำกว่าทุนของวันนั้น · รวมขาดทุน <b class="neg">' + baht(tot) + '</b></p><div class="list">' + loss.slice(0, 80).map(function (x) {
+    return '<div class="row lossrow" data-cust="' + esc(x.b.cust) + '"><div class="main"><div class="t" style="font-size:14.5px">' + esc(x.l.p) + ' · ' + esc(x.b.cust) + '</div><div class="s">' + thaiShort(x.b.iso) + ' · ขาย ฿' + fmtN(x.l.price) + ' / ทุน ฿' + fmtN(x.l.uc) + ' × ' + fmtN(x.l.qty) + ' กก.</div></div><div class="r"><div class="a num" style="font-size:15px">−' + baht(x.d) + '</div></div><div class="chev" aria-hidden="true">›</div></div>';
+  }).join('') + '</div>';
+  openSheet('⚠️ ขายต่ำกว่าทุน', esc(title), h, function (root) { bindRows(root); });
+}
+/* ตารางกำไร (สินค้า/ซัพ/ลูกค้า) */
+var pfSort = 'gp';
+function pfTable(arr, kind, limit) {
+  var A = arr.slice().sort(pfSort === 'mg' ? function (a, b) { return (a.mg === null ? 1e9 : a.mg) - (b.mg === null ? 1e9 : b.mg); } : function (a, b) { return b.gp - a.gp; });
+  if (!A.length) return '<div class="card empty" style="padding:14px">ยังไม่มีรายการที่ใส่ทุน</div>';
+  var attr = function (x) { return kind === 'prod' ? ' data-prod="' + esc(x.name) + '"' : kind === 'cust' ? ' data-cust="' + esc(x.name) + '"' : ' data-sup="' + esc(x.id) + '"'; };
+  return '<div class="list">' + A.slice(0, limit || 999).map(function (x) {
+    var base = x.cAmt != null ? x.cAmt : x.amt, kg = x.cKg != null ? x.cKg : x.kg, note = '';
+    if (x.cov != null && x.cov < 0.999) note = ' · <span class="pend">ทุนครบ ' + Math.round(x.cov * 100) + '%</span>';
+    if (kind === 'sup' && x.amt && x.pref / x.amt > 0.5) note = ' · ซัพประจำ (ไม่มีรายการสั่งแพ)';
+    if (kind === 'cust' && x.nTxt) note = ' · ' + x.nTxt;
+    return '<div class="row"' + attr(x) + '><div class="main"><div class="t">' + esc(x.name) + '</div><div class="s">ยอด ' + baht(base) + (kg ? ' · ' + fmt0(kg) + ' กก.' : '') + note + '</div></div>' +
+      '<div class="r"><div class="a num' + (x.gp < 0 ? ' neg' : '') + '" style="font-size:15.5px">' + sBaht(x.gp) + '</div><div class="s pf-u2"><span class="pchip sm' + (x.mg !== null && x.mg < 0 ? ' neg' : '') + '">' + mgTxt(x.mg) + '</span> ' + pkgTxt(x.pkg) + '/กก.</div></div><div class="chev" aria-hidden="true">›</div></div>';
+  }).join('') + '</div>';
+}
+function bindPf(root, after) {
+  root.querySelectorAll('[data-sup]').forEach(function (e) { kbd(e); e.onclick = function () { openSup(e.getAttribute('data-sup')); }; });
+  root.querySelectorAll('[data-pfs]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-pfs') === pfSort); b.onclick = function () { pfSort = b.getAttribute('data-pfs'); after(); }; });
+}
+var _supCache = null;
+function openSup(id) {
+  var L = _supCache, s = L && L.sups.filter(function (x) { return x.id === id; })[0]; if (!s) return;
+  var h = '<div class="grid g2"><div class="card tile"><div class="lbl">กำไร · ' + mgTxt(s.mg) + '</div><div class="val num' + (s.gp < 0 ? ' neg' : '') + '">' + sBaht(s.gp) + '</div><div class="sub">' + pkgTxt(s.pkg) + '/กก. · ' + fmt0(s.kg) + ' กก.</div></div><div class="card tile"><div class="lbl">ยอดขาย / ทุน</div><div class="val num">' + baht(s.amt) + '</div><div class="sub">ทุน ' + baht(s.cost) + '</div></div></div>';
+  h += '<p class="hint" style="margin:8px 2px 0">ซัพของแต่ละรายการ = ที่สั่งแพใน POS วันนั้น (สั่งหลายเจ้า ใช้เจ้าที่สั่งมากสุด) · ไม่ได้สั่งแพ = ซัพประจำของสินค้า · นับรายการที่มีทุน ก่อนหักส่วนลด</p>';
+  h += '<div class="sec-t">สินค้า</div>' + pfTable(s.prodArr.map(function (x) { x.cov = null; return x; }), 'prod');
+  openSheet(s.name, esc(L.title), h, function (root) { bindRows(root); });
 }
 
 /* ═════════════════ โครงแอป / ล็อกอิน / โหลดข้อมูล ═════════════════
@@ -1811,7 +2111,11 @@ var LKEYS = { hist: 'dp_hist_v1', pay: 'dp_pay_v1', prices: 'dp_v4', cust: 'dp_c
 function lsJSON(k, d) { try { var v = window.localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
 function localBillCount() { var h = lsJSON(LKEYS.hist, null); return Array.isArray(h) ? h.length : 0; }
 function readLocal() {
-  return { bills: lsJSON(LKEYS.hist, []), pays: lsJSON(LKEYS.pay, []), prices: lsJSON(LKEYS.prices, []), custs: lsJSON(LKEYS.cust, []), bank: lsJSON(LKEYS.bank, null) };
+  var pos = lsJSON('damrong_pos_local_v1', {}) || {}, cost = lsJSON('dp_cost_v1', {}) || {}, bc = lsJSON('dp_billcost_v1', {}) || {};
+  return { bills: lsJSON(LKEYS.hist, []), pays: lsJSON(LKEYS.pay, []), prices: lsJSON(LKEYS.prices, []), custs: lsJSON(LKEYS.cust, []), bank: lsJSON(LKEYS.bank, null),
+    cost: cost, billcost: bc, fixcost: lsJSON('dp_fixedcost_v1', {}) || {}, prods: lsJSON('dp_products_v1', []) || [], prodcat: lsJSON('dp_prodcat_v1', null),
+    pos: { products: pos.products || [], suppliers: pos.suppliers || [], purchases: pos.purchases || [] },
+    hasCostData: Object.keys(cost).length > 0 || Object.keys(bc).length > 0 || (lsJSON('dp_products_v1', []) || []).some(function (r) { return r && r.costs && r.costs.length; }) };
 }
 function loadLocal(quiet) {
   var D = readLocal(); if (!D.bills.length) { if (!quiet) showLogin('เครื่องนี้ยังไม่มีข้อมูลบิล'); return; }
@@ -1824,7 +2128,7 @@ function loadLocal(quiet) {
 var lsT = null;
 window.addEventListener('storage', function (e) {
   if (srcMode !== 'local' || !M) return;
-  if (e.key && [LKEYS.hist, LKEYS.pay, LKEYS.prices, LKEYS.cust, LKEYS.bank].indexOf(e.key) < 0) return;
+  if (e.key && [LKEYS.hist, LKEYS.pay, LKEYS.prices, LKEYS.cust, LKEYS.bank, 'dp_cost_v1', 'dp_billcost_v1', 'dp_fixedcost_v1', 'dp_products_v1', 'dp_prodcat_v1'].indexOf(e.key) < 0) return;
   clearTimeout(lsT); lsT = setTimeout(function () { loadLocal(true); }, 1500);
 });
 
