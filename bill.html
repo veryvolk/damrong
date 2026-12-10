@@ -4191,6 +4191,10 @@ function saveBillToHistory(){
       bill.status = old.status || "unpaid"; bill.paidAt = old.paidAt || null;
       ["paidAmt", "payMethod", "payNote", "cost", "costs"].forEach(function (k) { if (old[k] !== undefined) bill[k] = old[k]; });
       bill.updatedFromPos = new Date().toISOString(); bill.prevGrand = old.grand;
+      /* v137.21: เก็บทุกช่องของใบเดิมที่ใบใหม่ไม่ได้ตั้ง — ของเดิมคัดลอกแค่สถานะชำระ/ทุน
+         พอกดพิมพ์บิลเก่า (v137.20) แล้วบันทึก ลิงก์หน้ากล่อง (posPlanId) ทีมขาย (salesTag)
+         manualPaid ฯลฯ หายหมด → หน้ากล่องกลับมาขึ้น "พร้อมออกบิล" ทั้งที่ออกบิลแล้ว */
+      Object.keys(old).forEach(function (k) { if (!(k in bill)) bill[k] = old[k]; });
       harr[hidx] = bill; saveHistory(harr);
     } else { pushBill(bill); }
   } else {
