@@ -1109,31 +1109,32 @@ body.navc main{padding-left:max(18px,env(safe-area-inset-left))}
 </style>
 </head>
 <body>
-<style>/* HUBNAV v2 · 10 ธ.ค. 2026 — ปุ่มสลับหน้า หน้าแรก / POS / บิล / รายงาน ที่มุมขวาบนของหัวแต่ละหน้า (จอแคบ = ปุ่มเดียวเปิดเมนู)
+<style>/* HUBNAV v4 · 10 ธ.ค. 2026 — ปุ่มสลับหน้า หน้าแรก / POS / บิล / รายงาน / ราคา ที่มุมขวาบนของหัวแต่ละหน้า (จอแคบ = ปุ่มเดียวเปิดเมนู)
    หน้าตาอยู่ใน shadow DOM ให้โหมดมืดของ POS/บิล (dark_engine.js) ไม่แปลงสี */
 #hubnav{display:inline-flex;flex:none;align-items:center}
 #hubnav.hn-fixed{position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);right:10px;z-index:60}
 @media(max-width:480px){.bar #hubnav+span{display:none}}   /* บิลจอแคบ: ซ่อนคำว่า "พร้อมใช้งาน" ให้หัวไม่ล้น */
 @media print{#hubnav{display:none!important}}
 </style>
-<script>/* HUBNAV v2 */
+<script>/* HUBNAV v4 */
 (function () {
   if (window.HUBNAV) return;
   var L = window.DSYNC_LINKS || { home: 'index.html', pos: 'pos.html', bill: 'bill.html', report: 'report.html' };
   var file = (location.pathname.split('/').pop() || '').toLowerCase();
   var app = window.DSYNC_APP, cur = app === 'pos' ? 'pos' : app === 'invoice' ? 'bill' : null;
-  if (!cur) ['home', 'pos', 'bill', 'report'].forEach(function (k) { if (L[k] && String(L[k]).toLowerCase() === file) cur = k; });
+  if (!cur) ['home', 'pos', 'bill', 'report', 'price'].forEach(function (k) { if (L[k] && String(L[k]).toLowerCase() === file) cur = k; });
   if (!cur && (file === '' || file === 'index.html')) cur = 'home';
-  var ITEMS = [['home', '🏠', 'หน้าแรก'], ['pos', '🛒', 'POS'], ['bill', '📋', 'บิล'], ['report', '📊', 'รายงาน']].filter(function (x) { return L[x[0]]; });
+  L = Object.assign({}, L); if (!L.price) L.price = 'price.html';   /* v3: หน้าราคาสินค้า */
+  var ITEMS = [['home', '🏠', 'หน้าแรก'], ['pos', '🛒', 'POS'], ['bill', '📋', 'บิล'], ['report', '📊', 'รายงาน'], ['price', '🏷️', 'ราคา']].filter(function (x) { return L[x[0]] && x[0] !== cur; });   /* v4: ไม่ใส่ปุ่มของหน้าที่เปิดอยู่ */
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
 
   /* ตำแหน่งในแต่ละหน้า: where = หาที่วาง · tone = พื้นหัวเข้ม/สว่าง · full = ความกว้างจอขั้นต่ำที่แสดงปุ่มครบ 4 ปุ่ม */
   var PLACES = [
     { test: function () { return document.querySelector('header.top .top-in'); }, tone: 'dark', full: 760,   /* รายงาน */
       put: function (n, a) { var t = document.getElementById('btn-theme'); a.insertBefore(n, t || null); var h = document.getElementById('btn-home'); if (h) h.style.setProperty('display', 'none', 'important'); } },
-    { test: function () { var v = document.getElementById('app-version'); return v && v.closest('.bar') && v.parentElement; }, tone: 'dark', full: 900,   /* บิล */
+    { test: function () { var v = document.getElementById('app-version'); return v && v.closest('.bar') && v.parentElement; }, tone: 'dark', full: 800,   /* บิล */
       put: function (n, a) { a.insertBefore(n, a.firstChild); } },
-    { test: function () { return document.querySelector('.topbar'); }, tone: 'light', full: 1360,   /* POS */
+    { test: function () { return document.querySelector('.topbar'); }, tone: 'light', full: 1180,   /* POS */
       put: function (n, a, isFull) { var r = a.querySelector(':scope > .row'); if (isFull && r && r.offsetParent) r.insertBefore(n, r.firstChild); else a.appendChild(n); } },
     { test: function () { return document.querySelector('.wrap > .brand'); }, tone: 'dark', full: 760,   /* หน้าแรก */
       put: function (n, a) { n.style.marginLeft = 'auto'; a.appendChild(n); } }
@@ -1179,7 +1180,7 @@ body.navc main{padding-left:max(18px,env(safe-area-inset-left))}
   function render() {
     var vw = window.innerWidth, m = place && vw >= place.full ? 'full' : 'menu';
     if (m === mode) return; mode = m; closeMenu();
-    var tone = place ? place.tone : 'dark', me = ITEMS.filter(function (x) { return x[0] === cur; })[0];
+    var tone = place ? place.tone : 'dark', me = { home: ['home', '🏠'], pos: ['pos', '🛒'], bill: ['bill', '📋'], report: ['report', '📊'], price: ['price', '🏷️'] }[cur];
     var h = '<style>' + CSS + '</style><div class="row ' + tone + '">';
     if (m === 'full') h += ITEMS.map(function (x) { return link(x); }).join('');
     else h += '<button type="button" class="mb" aria-haspopup="menu" aria-expanded="false" aria-label="ไปหน้าอื่นของหลังบ้านดำรงค์" title="ไปหน้าอื่น">' + (me ? '<span aria-hidden="true">' + me[1] + '</span>' : '☰') + ' ▾</button>';
@@ -1217,6 +1218,8 @@ body.navc main{padding-left:max(18px,env(safe-area-inset-left))}
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
 </script>
+
+
 
 <div class="app">
 <div class="navback" onclick="closeNav()"></div>
