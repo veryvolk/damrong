@@ -107,6 +107,10 @@ table.sub{width:100%;border-collapse:collapse;font-size:14px}
 .sc{border:1px solid #cfdcee;background:#f6f9fd;border-radius:9px;padding:5px 11px;font:600 13.5px inherit;font-family:inherit;color:#3a4a62;cursor:pointer}
 .subs .sc.on{background:#e6f0ff;border-color:#2367c6;color:#1d3f86}
 .sc .n{opacity:.6}
+/* v1.7: กก. ชิดชื่อสินค้า · คอลัมน์ รับจาก (ซัพ) ท้ายขวา */
+.pt th.c-name{width:30%}.pt .c-kg{text-align:left;white-space:nowrap}
+.pt .c-sup{text-align:right;font-size:12px;color:#6a7a91;line-height:1.45;max-width:190px;white-space:normal}
+.pt .c-sup b{color:#3c4d66;font-weight:700}.pt .c-sup .pc{color:#93a1b5}
 .pt tr.subhead td{background:#f3f7fc;font-weight:800;font-size:13.5px;color:#1d3f86;padding:6px 8px}
 .edf{display:grid;grid-template-columns:2fr 1.2fr 1.4fr 1fr 1.2fr;gap:8px 10px;align-items:end;background:#fff;border:1.5px solid #d9e3f1;border-radius:12px;padding:10px 12px;margin-bottom:10px}
 .edf label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;font-weight:700;color:#5b6b82}
@@ -1526,8 +1530,8 @@ function prodTable(rows, scope, opt) {
   var by = new Map(); rows.forEach(function (r) { if (!by.has(r.key)) by.set(r.key, []); by.get(r.key).push(r); });
   var keys = Array.from(by.keys()).sort(function (a, b) { var x = by.get(a)[0], y = by.get(b)[0]; return (opt.byCat ? CATS.indexOf(x.cat) - CATS.indexOf(y.cat) : 0) || subRank(x) - subRank(y) || x.name.localeCompare(y.name, 'th'); });
   var hasSub = !opt.byCat && keys.some(function (k) { return by.get(k)[0].sub; }), lastSub = null;
-  var cols = 5;
-  return '<div class="tw"><table class="pt"><thead><tr><th>สินค้า</th><th class="r">กก.</th><th class="r">ราคาขายวันนี้</th><th class="r">ต้นทุน ✎</th><th class="r">ลูกค้า</th></tr></thead><tbody>' +
+  var cols = 6;
+  return '<div class="tw"><table class="pt"><thead><tr><th class="c-name">สินค้า</th><th class="c-kg">กก.</th><th class="r">ราคาขายวันนี้</th><th class="r">ต้นทุน ✎</th><th class="r">ลูกค้า</th><th class="r hm" title="ซัพที่เคยสั่งแพ/รับของสินค้านี้ เรียงตาม กก. มากสุด">รับจาก</th></tr></thead><tbody>' +
     keys.map(function (k) {
       var a = by.get(k), ps = a.filter(function (r) { return r.price != null && r.how !== 'table'; }).map(function (r) { return r.price; });
       var mn = ps.length ? Math.min.apply(null, ps) : null, mx = ps.length ? Math.max.apply(null, ps) : null, tp = tablePrice(k), oid = scope + ':' + k, open = !!S.open[oid];
@@ -1535,8 +1539,8 @@ function prodTable(rows, scope, opt) {
       var nEdit = a.filter(function (r) { return !r.billed; }).length;
       var rng = mn == null ? '<span class="tag wait">ยังไม่ใส่ราคา</span>' : '<b class="price">' + money(mn) + (mx !== mn ? ' – ' + money(mx).slice(1) : '') + '</b>';
       var cost = opt.cost ? recvCost(opt.sid, a[0].pid, a[0].name, S.day) : null, rec = D.precByKey.get(k) || null;
-      var h = sh + '<tr class="main' + (open ? ' open' : '') + '" data-open="' + esc(oid) + '"><td><span class="caret">›</span> ' + (opt.byCat ? CAT_ICON[a[0].cat] + ' ' : '') + '<b>' + esc(a[0].name) + '</b>' + (opt.byCat && a[0].sub ? ' <span class="tag mu">' + esc(a[0].sub) + '</span>' : '') + '</td><td class="r">' + num(a.reduce(function (s, r) { return s + r.qty; }, 0)) + '</td><td class="r">' + rng + '</td>' +
-        '<td class="r cc-cost">' + costCell(k, rec, S.day, mn != null ? mn : tp, cost) + '</td><td class="r">' + new Set(a.map(function (r) { return r.cid; })).size + ' ราย</td></tr>';
+      var h = sh + '<tr class="main' + (open ? ' open' : '') + '" data-open="' + esc(oid) + '"><td><span class="caret">›</span> ' + (opt.byCat ? CAT_ICON[a[0].cat] + ' ' : '') + '<b>' + esc(a[0].name) + '</b>' + (opt.byCat && a[0].sub ? ' <span class="tag mu">' + esc(a[0].sub) + '</span>' : '') + '</td><td class="c-kg">' + num(a.reduce(function (s, r) { return s + r.qty; }, 0)) + '</td><td class="r">' + rng + '</td>' +
+        '<td class="r cc-cost">' + costCell(k, rec, S.day, mn != null ? mn : tp, cost) + '</td><td class="r">' + new Set(a.map(function (r) { return r.cid; })).size + ' ราย</td><td class="c-sup hm">' + supMix(k) + '</td></tr>';
       if (open) h += '<tr class="det"><td colspan="' + cols + '"><table class="sub"><thead><tr><th>ลูกค้า</th><th class="r">กก.</th><th class="r">ราคา</th><th class="r">ครั้งก่อนของลูกค้านี้</th><th class="hm">สถานะ</th></tr></thead><tbody>' +
         a.slice().sort(function (x, y) { return x.cname.localeCompare(y.cname, 'th'); }).map(function (r) {
           return '<tr><td><a class="lnk" data-hcust="' + esc(r.cid) + '">' + esc(r.cname) + '</a></td><td class="r">' + num(r.qty) + '</td><td class="r">' + priceCell(r) + '</td><td class="r">' + prevCell(r) + '</td><td class="hm">' + statusTag(r) + '</td></tr>';
@@ -1545,6 +1549,18 @@ function prodTable(rows, scope, opt) {
         '<a class="lnk" data-hprod="' + esc(k) + '">ดูประวัติราคา ' + esc(a[0].name) + ' ของทุกลูกค้า ›</a></div></td></tr>';
       return h;
     }).join('') + '</tbody></table></div>';
+}
+/* v1.7: ส่วนใหญ่รับสินค้านี้จากซัพเจ้าไหน (สั่งแพใน POS + บิลซัพหน้ารับของ · ทั้งหมดที่มี) */
+function supMix(key) {
+  var db = productDB();
+  if (D.supMixOf !== db) { D.supMixOf = db; D.supMixMap = new Map(); db.forEach(function (x) { D.supMixMap.set(x.key, x); }); }
+  var x = D.supMixMap.get(key); if (!x) return '<span class="pc">–</span>';
+  var a = Array.from(x.sup.values()).map(function (s) { return { sid: s.sid, kg: Math.max(s.kgOrd, s.kgRecv), n: Math.max(s.nOrd, s.nRecv) }; }).filter(function (s) { return s.n > 0; });
+  if (!a.length) return x.pref.size ? Array.from(x.pref).map(function (sid) { return '<b>' + esc(supName(sid)) + '</b>'; }).join(' · ') + ' <span class="pc">(ประจำ)</span>' : '<span class="pc">–</span>';
+  a.sort(function (p, q) { return q.kg - p.kg || q.n - p.n; });
+  var tot = a.reduce(function (t, s) { return t + s.kg; }, 0);
+  var top = a.slice(0, 3).map(function (s) { return '<b>' + esc(supName(s.sid)) + '</b>' + (a.length > 1 && tot > 0 ? ' <span class="pc">' + Math.round(s.kg / tot * 100) + '%</span>' : ''); });
+  return top.join('<br>') + (a.length > 3 ? '<br><span class="pc">+อีก ' + (a.length - 3) + ' เจ้า</span>' : '');
 }
 function todayByProd(rows) {
   return CATS.filter(function (c) { return S.cat === 'all' || S.cat === c; }).map(function (cat) {
