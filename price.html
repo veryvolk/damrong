@@ -1795,7 +1795,7 @@ function renderDB() {
       if (DB.sort === 'name' && x.sub !== lastSub) { rows += '<tr class="subhead"><td colspan="7">' + (x.sub ? esc(x.sub) : '<span class="muted">ยังไม่ระบุหมวดย่อย</span>') + ' <span class="muted">' + a.filter(function (y) { return y.sub === x.sub; }).length + '</span></td></tr>'; lastSub = x.sub; }
       rows += dbRow(x);
     });
-    return '<div class="panel"><div class="chead"><span class="ci">' + CAT_ICON[cat] + '</span><h3>' + esc(cat) + '</h3><span class="muted">' + a.length + ' รายการ</span></div><div class="tw"><table class="pt"><thead><tr><th>สินค้า</th><th class="r">ราคาตั้ง ✎</th><th class="r">ต้นทุน ✎</th><th class="r">ขายล่าสุด</th><th class="hm">เปลี่ยนล่าสุด</th><th class="hm">Supplier</th><th class="r hm">ขาย 30 วัน</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>';
+    return '<div class="panel"><div class="chead"><span class="ci">' + CAT_ICON[cat] + '</span><h3>' + esc(cat) + '</h3><span class="muted">' + a.length + ' รายการ</span></div><div class="tw"><table class="pt"><thead><tr><th class="c-name">สินค้า</th><th class="c-kg hm">ขาย 30 วัน</th><th class="r">ราคาตั้ง ✎</th><th class="r">ต้นทุน ✎</th><th class="r">ขายล่าสุด</th><th class="hm">เปลี่ยนล่าสุด</th><th class="r hm" title="ซัพที่เคยสั่งแพ/รับของสินค้านี้ เรียงตาม กก. มากสุด">รับจาก</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>';
   }).join('');
   $('dbBody').innerHTML = catDatalists() + (html || '<div class="panel"><div class="empty">ไม่พบสินค้า' + (DB.q ? ' “' + esc(DB.q) + '”' : '') + '</div></div>');
 }
@@ -1812,12 +1812,12 @@ function dbRow(x) {
     (x.billOnly ? ' <span class="tag wait">ชื่อจากบิล</span>' : '') +
     (x.sub ? ' <span class="tag ' + (x.subGuess ? 'mu' : 'blue') + '">' + esc(x.sub) + '</span>' : '') +
     (x.full && skuKey(x.full) !== x.key && skuKey(x.full) !== skuKey(x.name) ? '<div class="muted small">' + esc(x.full) + '</div>' : '') + '</td>' +
+    '<td class="c-kg hm">' + (x.kg30 ? num(x.kg30) + ' กก.<div class="muted small">' + x.cust30 + ' ร้าน</div>' : '<span class="muted">–</span>') + '</td>' +
     '<td class="r">' + priceInCell(x) + '</td>' +
     '<td class="r">' + costCell(x.key, x.rec, todayISO(), sell, x.recvCost ? x.recvCost.cost : null) + '</td>' +
     '<td class="r">' + (x.last ? '<b class="price">' + money(x.last.p) + '</b><div class="muted small">' + thDate(x.last.d) + (diff ? ' · <span class="' + (diff > 0 ? 'up">+' : 'down">') + num(diff) + '</span> จากตาราง' : '') + '</div>' : '<span class="muted">ยังไม่เคยขาย</span>') + '</td>' +
     '<td class="hm">' + (x.lastCh ? chTxt(x.lastCh) : '<span class="muted small">' + (x.series.length ? 'ราคาคงที่' : '–') + '</span>') + '</td>' +
-    '<td class="hm small">' + (names.length ? esc(names.slice(0, 2).join(', ')) + (names.length > 2 ? ' <span class="muted">+' + (names.length - 2) + '</span>' : '') : '<span class="muted">–</span>') + '</td>' +
-    '<td class="r hm">' + (x.kg30 ? num(x.kg30) + ' กก.<div class="muted small">' + x.cust30 + ' ร้าน</div>' : '<span class="muted">–</span>') + '</td></tr>';
+    '<td class="c-sup hm">' + supMix(x.key) + '</td></tr>';
   if (open) h += '<tr class="det"><td colspan="7">' + dbDetail(x, sups) + '</td></tr>';
   return h;
 }
