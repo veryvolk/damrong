@@ -3847,11 +3847,14 @@ function renderDoc(d, el) {
       sa.style.cssText="font-weight:800;font-size:15px;color:#C0392B;white-space:nowrap";
       var parts=[];
       var ovc=(_accumulated&&_accumulated._shipCounts)||{};
+      /* v137.22: ลูกค้าที่ไม่คิดค่าส่งอัตโนมัติ -> จำนวนกล่องว่าง (+฿0) พิมพ์เองได้ · บิลเก่าที่เปิดพิมพ์ซ้ำไม่แตะ */
+      var _noShip=isNoAutoShip(d.cust) && !(_accumulated && _accumulated._saved);
       [["เล็ก",bx.small],["ใหญ่",bx.large]].forEach(function(sz){
         var cnt=sz[1]; if(!(cnt>0) || !rates[sz[0]]) return;
         if(ovc[sz[0]]!=null) cnt=ovc[sz[0]];
+        else if(_noShip){ cnt=0; if(_accumulated){ _accumulated._shipCounts=_accumulated._shipCounts||{}; _accumulated._shipCounts[sz[0]]=0; } }
         var cInp=document.createElement("input");
-        cInp.type="number";cInp.min="0";cInp.className="r-ship-cnt";cInp.value=cnt;cInp.title="แก้จำนวนกล่องได้";
+        cInp.type="number";cInp.min="0";cInp.className="r-ship-cnt";cInp.value=(_noShip&&!cnt)?"":cnt;cInp.title="แก้จำนวนกล่องได้";
         cInp.style.cssText="width:46px;font-size:12px;padding:2px 5px;border:1px solid #E8A0A0;border-radius:5px;text-align:center;background:#fff;color:#A32D2D;font-family:'Sarabun',sans-serif;font-weight:700";
         var rInp=document.createElement("input");
         rInp.type="number";rInp.min="0";rInp.className="r-ship-rate";
@@ -3870,6 +3873,7 @@ function renderDoc(d, el) {
       parts.forEach(function(pp){ pp.inp.oninput=recalcShip; pp.cInp.oninput=recalcShip; });
       var tot0=0; parts.forEach(function(pp){ tot0+=(parseFloat(pp.cInp.value)||0)*(parseFloat(pp.inp.value)||0); });
       sa.textContent="+฿"+fmtN(parts.length?tot0:d.shipTotal);
+      if(_noShip) setTimeout(function(){ if(typeof recalcGrand==="function") recalcGrand(); },0);
       sr.appendChild(slWrap);sr.appendChild(sa);
     } else {
       /* ค่าส่งตามลูกค้า (editable box count) */
@@ -6213,6 +6217,13 @@ function calcCarrierShipping(transStr, items) {
     parts.push(boxes.large+" กล่องใหญ่ x ฿"+rates.ใหญ่);
   }
   return { total:total, carrier:carrier, detail:parts.join(" + ") };
+}
+/* v137.22: ลูกค้าที่ไม่ให้ขึ้นค่าส่งตามขนส่งอัตโนมัติ (เจ้าของสั่ง 13 ธ.ค. 2569) */
+var NO_AUTO_SHIP = ["เอแอนด์ที"];
+function isNoAutoShip(cust){
+  var n=String(cust||"").replace(/\s+/g,"");
+  for(var i=0;i<NO_AUTO_SHIP.length;i++){ if(n.indexOf(NO_AUTO_SHIP[i])>=0) return true; }
+  return false;
 }
 /* -- END ค่าส่งตามขนส่ง -- */
 function countBoxes(items) {
