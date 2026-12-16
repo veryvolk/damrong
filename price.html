@@ -54,7 +54,7 @@ p.hint{margin:0 0 12px;font-size:13.5px;line-height:1.5}
 .cats .cat.on{background:#1d3f86;border-color:#1d3f86;color:#fff}
 .cat .n{opacity:.7;font-weight:600;margin-left:3px}
 .chead{display:flex;align-items:center;gap:8px;margin:2px 0 8px}.chead h3{margin:0;font-size:17px}
-.chead .ci{font-size:22px}
+.chead .ci{font-size:22px}.chead .cpbtn{margin-left:auto}.cpmini{margin-left:8px;border:1px solid #cfdcec;background:#fff;color:#0b5cad;border-radius:10px;padding:2px 9px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
 /* ตาราง */
 .tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
 table.pt{width:100%;border-collapse:collapse;font-size:14.5px}
@@ -1177,6 +1177,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     <div class="bar">
       <input id="dbQ" class="dbq" placeholder="🔎 ค้นสินค้า เช่น เจาะ, กุ้งขาว" autocomplete="off">
       <button class="btn pri sm" id="dbAdd" type="button">+ เพิ่มสินค้า</button>
+      <button class="btn ghost sm" id="dbCopy" type="button" data-dbcopy="v" title="คัดลอกราคาเป็นข้อความ ตามหมวด/หมวดย่อยที่เลือกอยู่">📋 คัดลอกราคา</button>
       <div class="seg" id="dbSrc"><button type="button" data-dbsrc="all" class="on">ทั้งหมด</button><button type="button" data-dbsrc="table">ในฐานข้อมูล</button><button type="button" data-dbsrc="bill">ชื่อจากบิล <span id="dbSrcN"></span></button></div>
       <span class="sp"></span>
       <div class="seg" id="dbSort"><button type="button" data-dbsort="name" class="on">ชื่อ</button><button type="button" data-dbsort="sold">ขายเยอะ</button><button type="button" data-dbsort="change">ราคาเปลี่ยนล่าสุด</button></div>
@@ -1792,12 +1793,43 @@ function renderDB() {
     var a = match.filter(function (x) { return x.cat === cat && (DB.cat === 'all' || DB.sub === '*' || x.sub === DB.sub); }).sort(sorter); if (!a.length) return '';
     var rows = '', lastSub = null;
     a.forEach(function (x) {
-      if (DB.sort === 'name' && x.sub !== lastSub) { rows += '<tr class="subhead"><td colspan="7">' + (x.sub ? esc(x.sub) : '<span class="muted">ยังไม่ระบุหมวดย่อย</span>') + ' <span class="muted">' + a.filter(function (y) { return y.sub === x.sub; }).length + '</span></td></tr>'; lastSub = x.sub; }
+      if (DB.sort === 'name' && x.sub !== lastSub) { rows += '<tr class="subhead"><td colspan="7">' + (x.sub ? esc(x.sub) : '<span class="muted">ยังไม่ระบุหมวดย่อย</span>') + ' <span class="muted">' + a.filter(function (y) { return y.sub === x.sub; }).length + '</span> <button class="cpmini" type="button" data-dbcopy="s|' + esc(cat) + '|' + esc(x.sub) + '" title="คัดลอกราคาหมวดย่อยนี้">📋 คัดลอก</button></td></tr>'; lastSub = x.sub; }
       rows += dbRow(x);
     });
-    return '<div class="panel"><div class="chead"><span class="ci">' + CAT_ICON[cat] + '</span><h3>' + esc(cat) + '</h3><span class="muted">' + a.length + ' รายการ</span></div><div class="tw"><table class="pt"><thead><tr><th class="c-name">สินค้า</th><th class="c-kg hm">ขาย 30 วัน</th><th class="r">ราคาตั้ง ✎</th><th class="r">ต้นทุน ✎</th><th class="r">ขายล่าสุด</th><th class="hm">เปลี่ยนล่าสุด</th><th class="r hm" title="ซัพที่เคยสั่งแพ/รับของสินค้านี้ เรียงตาม กก. มากสุด">รับจาก</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>';
+    return '<div class="panel"><div class="chead"><span class="ci">' + CAT_ICON[cat] + '</span><h3>' + esc(cat) + '</h3><span class="muted">' + a.length + ' รายการ</span><button class="btn ghost sm cpbtn" type="button" data-dbcopy="c|' + esc(cat) + '" title="คัดลอกราคาหมวด ' + esc(cat) + ' ทั้งหมด (รวมทุกหมวดย่อย)">📋 คัดลอกหมวดนี้</button></div><div class="tw"><table class="pt"><thead><tr><th class="c-name">สินค้า</th><th class="c-kg hm">ขาย 30 วัน</th><th class="r">ราคาตั้ง ✎</th><th class="r">ต้นทุน ✎</th><th class="r">ขายล่าสุด</th><th class="hm">เปลี่ยนล่าสุด</th><th class="r hm" title="ซัพที่เคยสั่งแพ/รับของสินค้านี้ เรียงตาม กก. มากสุด">รับจาก</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>';
   }).join('');
   $('dbBody').innerHTML = catDatalists() + (html || '<div class="panel"><div class="empty">ไม่พบสินค้า' + (DB.q ? ' “' + esc(DB.q) + '”' : '') + '</div></div>');
+}
+/* v1.8: คัดลอกราคาเป็นข้อความ จากฐานข้อมูลสินค้า — ทั้งหน้าที่เลือกอยู่ / ทั้งหมวดหลัก / หมวดย่อย
+   ราคา = ราคาตั้ง (ไม่มี → ราคาขายล่าสุด) · ข้าม "ชื่อจากบิล" และสินค้าที่ยังไม่มีราคา */
+function dbCopy(spec) {
+  var p = String(spec || 'v').split('|'), mode = p[0], cat = 'all', sub = '*', q = '', src = 'all';
+  if (mode === 'c') cat = p[1]; else if (mode === 's') { cat = p[1]; sub = p[2] == null ? '' : p[2]; } else { cat = DB.cat; sub = DB.sub; q = skuKey(DB.q); src = DB.src; }
+  var skipped = 0, n = 0;
+  var list = productDB().filter(function (x) {
+    if (cat !== 'all' && x.cat !== cat) return false;
+    if (cat !== 'all' && sub !== '*' && x.sub !== sub) return false;
+    if (src !== 'all' && (src === 'bill') !== !!x.billOnly) return false;
+    if (q && !(skuKey(x.name).indexOf(q) >= 0 || x.key.indexOf(q) >= 0 || skuKey(x.full).indexOf(q) >= 0 || skuKey(x.sub).indexOf(q) >= 0)) return false;
+    return true;
+  });
+  var priceOf = function (x) { return x.tprice != null ? x.tprice : (x.last && !x.billOnly ? x.last.p : null); };
+  var out = ['ราคาขาย ' + thDate(todayISO(), true)];
+  CATS.forEach(function (c) {
+    var a = list.filter(function (x) { return x.cat === c; });
+    var ok = a.filter(function (x) { return !x.billOnly && priceOf(x) != null; }); skipped += a.length - ok.length;
+    if (!ok.length) return;
+    ok.sort(function (x, y) { return subRank(x) - subRank(y) || x.name.localeCompare(y.name, 'th'); });
+    var hasSub = ok.some(function (x) { return x.sub; }), last = null;
+    out.push('', CAT_ICON[c] + ' ' + c + (mode === 's' ? ' › ' + (sub || 'ยังไม่ระบุหมวดย่อย') : ''));
+    ok.forEach(function (x) {
+      if (hasSub && mode !== 's' && x.sub !== last) { last = x.sub; out.push('▸ ' + (x.sub || 'ยังไม่ระบุหมวดย่อย')); }
+      out.push(x.name + '  ' + num(priceOf(x))); n++;
+    });
+  });
+  if (!n) { toast('ไม่มีรายการที่มีราคาให้คัดลอก'); return; }
+  var t = out.join('\n');
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast('📋 คัดลอกราคา ' + n + ' รายการแล้ว' + (skipped ? ' (ข้าม ' + skipped + ' ที่ยังไม่มีราคา/ชื่อจากบิล)' : '')); }, function () { prompt('คัดลอกข้อความนี้', t); });
 }
 function subRank(x) { var c = catObj(x.cat), i = c && x.sub ? c.subs.indexOf(x.sub) : -1; return x.sub ? (i >= 0 ? i : 500) : 999; }
 function catDatalists() { return D.cats.map(function (c, i) { return '<datalist id="subs-' + i + '">' + c.subs.map(function (s) { return '<option value="' + esc(s) + '">'; }).join('') + '</datalist>'; }).join(''); }
@@ -2287,13 +2319,14 @@ function init() {
   document.querySelectorAll('.tab').forEach(function (b) { b.onclick = function () { S.tab = b.dataset.tab; showTab(); }; });
   document.body.addEventListener('click', function (e) {
     if (e.target.matches && e.target.matches('input.pe')) return;
-    var t = e.target.closest('[data-cat],[data-v],[data-open],[data-hopen],[data-hcust],[data-hprod],[data-hcat],[data-m],[data-hclear],[data-f],[data-sug],[data-none],[data-setall],[data-dbcat],[data-dbopen],[data-dbsort],[data-dbsub],[data-dbmgr],[data-cmnew],[data-cmdel],[data-cmsubdel],[data-dbdel],[data-dbtrash],[data-dbrestore],[data-dbmerge],[data-dbsrc],[data-tsub],[data-migrate],[data-undomaster],[data-dbfees],[data-tpundo],[data-cundo]'); if (!t) return;
+    var t = e.target.closest('[data-cat],[data-v],[data-open],[data-hopen],[data-hcust],[data-hprod],[data-hcat],[data-m],[data-hclear],[data-f],[data-sug],[data-none],[data-setall],[data-dbcat],[data-dbopen],[data-dbsort],[data-dbsub],[data-dbmgr],[data-cmnew],[data-cmdel],[data-cmsubdel],[data-dbdel],[data-dbcopy],[data-dbtrash],[data-dbrestore],[data-dbmerge],[data-dbsrc],[data-tsub],[data-migrate],[data-undomaster],[data-dbfees],[data-tpundo],[data-cundo]'); if (!t) return;
     var ds = t.dataset;
     if (ds.tpundo) { var ur = undoPrice(ds.tpundo, +ds.i); refresh(); toast(ur ? '↩ ราคาตั้งกลับเป็น ' + money(ur.to) : 'ย้อนไม่ได้'); return; }
     if (ds.cundo) { var uc = undoCost(ds.cundo, +ds.i); refresh(); toast(uc ? (uc.same ? 'ต้นทุนเท่าเดิมอยู่แล้ว' : '↩ คืนต้นทุนแล้ว') : 'ย้อนไม่ได้'); return; }
     if (ds.migrate) { migrateMaster(); }
     else if (ds.undomaster) { undoMaster(); }
     else if (ds.dbfees) { DB.fees = ds.dbfees === '1'; DB.mgr = false; DB.trash = false; renderDB(); }
+    else if (ds.dbcopy) { e.preventDefault(); e.stopPropagation(); dbCopy(ds.dbcopy); }
     else if (ds.dbdel) { e.preventDefault(); delProduct(ds.dbdel); }
     else if (ds.dbtrash) { DB.trash = ds.dbtrash === '1'; DB.mgr = false; DB.fees = false; renderDB(); }
     else if (ds.dbrestore) { restoreProduct(ds.dbrestore); }
