@@ -10254,6 +10254,12 @@ function posInboxRender() {
            : changed ? '<div style="font-size:11px;color:#C0392B;font-weight:700;margin:2px 0 4px">⚠ หน้ากล่องถูกแก้หลังออกบิล</div><button class="b-blue b-sm" onclick="posLoadPlan(\'' + posEsc(x.plan.id) + '\', true)">🔄 อัปเดตบิล</button>' : '');
       } else {
         right = '<button class="b-blue b-sm" onclick="posLoadPlan(\'' + posEsc(x.plan.id) + '\')">📄 สร้างบิล</button>';
+        /* ออกบิลไปแล้วแต่บิลไม่มีลิงก์หน้ากล่อง (วางข้อความเอง/บันทึกทับ) → ให้ผูกเอง */
+        var _ks = [posKey(c.name), posKey(c.billName)].filter(Boolean);
+        var _cand = loadHistory().filter(function (b) { return b && !b.posPlanId && b.date === x.plan.date && _ks.indexOf(posKey(b.cust)) >= 0; });
+        _cand.forEach(function (b) {
+          right += '<div style="margin-top:5px"><button class="b-sm" onclick="posLinkBill(\'' + posEsc(b._uid) + '\',\'' + posEsc(x.plan.id) + '\')">✓ ออกบิลแล้ว · ผูกกับ ' + posEsc(b.no) + ' (฿' + fmtN(b.grand) + ')</button></div>';
+        });
       }
       return '<div style="display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid #edf1fb">' +
         '<div style="flex:1;min-width:0"><div style="font-weight:700;font-size:14px;color:#1a2340">' + posEsc(c.billName || c.name || "ลูกค้าที่ถูกลบ") +
@@ -10303,6 +10309,21 @@ function posInboxRender() {
     if (_posShowDone) html += rows(done, true);
   }
   box.innerHTML = html;
+}
+
+/* ผูกบิลที่ออกไปแล้วเข้ากับหน้ากล่อง POS (ใช้เมื่อบิลไม่มี posPlanId) */
+function posLinkBill(uid, planId) {
+  var r = posReadyPlans(); if (!r) return;
+  var x = null; r.plans.forEach(function (p) { if (p.plan.id === planId) x = p; });
+  var arr = loadHistory(), b = null;
+  arr.forEach(function (h) { if (h && h._uid === uid) b = h; });
+  if (!x || !b) { alert("ไม่พบบิลหรือหน้ากล่อง — กดรีเฟรช"); posInboxRender(); return; }
+  if (b.posPlanId) { alert("บิลนี้ผูกกับหน้ากล่องอยู่แล้ว"); posInboxRender(); return; }
+  if (!confirm("ผูกบิล " + b.no + " (" + b.cust + " ฿" + fmtN(b.grand) + ")\nเข้ากับหน้ากล่อง " + posDmy(x.plan.date) + " นี้?\nไม่แก้ยอดหรือรายการในบิล")) return;
+  b.source = "pos"; b.posPlanId = planId; b.posPlanConfirmedAt = x.plan.confirmedAt || "";
+  b.repairedAt = new Date().toISOString(); b.repairNote = "ผูกหน้ากล่อง POS ด้วยมือ (v137.23)";
+  saveHistory(arr);
+  posInboxRender();
 }
 
 function posLoadPlan(planId, update) {
