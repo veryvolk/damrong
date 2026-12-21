@@ -10255,7 +10255,6 @@ function posInboxRender() {
       } else {
         right = '<button class="b-blue b-sm" onclick="posLoadPlan(\'' + posEsc(x.plan.id) + '\')">📄 สร้างบิล</button>';
         /* ออกบิลไปแล้วแต่บิลไม่มีลิงก์หน้ากล่อง (วางข้อความเอง/บันทึกทับ) → ให้ผูกเอง */
-        right += '<div style="margin-top:5px"><button class="b-sm" style="color:#C0392B" onclick="posDeletePlan(\'' + posEsc(x.plan.id) + '\')">🗑 ลบรายการนี้ทิ้ง</button></div>';
         var _ks = [posKey(c.name), posKey(c.billName)].filter(Boolean);
         var _cand = loadHistory().filter(function (b) { return b && !b.posPlanId && b.date === x.plan.date && _ks.indexOf(posKey(b.cust)) >= 0; });
         _cand.forEach(function (b) {
@@ -10324,18 +10323,6 @@ function posLinkBill(uid, planId) {
   b.source = "pos"; b.posPlanId = planId; b.posPlanConfirmedAt = x.plan.confirmedAt || "";
   b.repairedAt = new Date().toISOString(); b.repairNote = "ผูกหน้ากล่อง POS ด้วยมือ (v137.23)";
   saveHistory(arr);
-  posInboxRender();
-}
-
-/* ลบหน้ากล่องที่ค้างในรายการ "พร้อมออกบิล" (ไม่แตะออเดอร์/บิล) — ค่าเดิมยังอยู่ในประวัติ Supabase */
-function posDeletePlan(planId) {
-  var db = posReadDb(); if (!db) return;
-  var pl = null; (db.boxLabels || []).forEach(function (p) { if (p && p.id === planId) pl = p; });
-  if (!pl) { alert("ไม่พบรายการนี้แล้ว — กดรีเฟรช"); posInboxRender(); return; }
-  if (posBilledMap()[planId]) { alert("รายการนี้ออกบิลแล้ว ลบไม่ได้"); posInboxRender(); return; }
-  if (!confirm("ลบหน้ากล่อง " + posDmy(pl.date) + " ออกจากรายการพร้อมออกบิล?\n(ไม่ลบออเดอร์ ไม่ลบบิลใดๆ)")) return;
-  db.boxLabels = db.boxLabels.filter(function (p) { return p !== pl && !(p && p.id === planId); });
-  try { localStorage.setItem(POS_KEY, JSON.stringify(db)); } catch (e) { alert("บันทึกไม่สำเร็จ: " + e.message); return; }
   posInboxRender();
 }
 
