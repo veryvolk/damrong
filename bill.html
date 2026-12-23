@@ -5792,7 +5792,7 @@ function showCustAC(inp, dropdown, phInp) {
 }
 
 /* -- COPY IMAGE -- */
-async function copyImage() {
+function copyImage() {
   saveBillToHistory();
   var el = document.getElementById("doc");
   var btn = document.getElementById("btn-copy-img");
@@ -5835,44 +5835,33 @@ async function copyImage() {
     if(dShow2) dShow2.style.display="none";
   }
 
-  try {
-    var canvas = await html2canvas(el, captureOpts("doc", {scale:2, backgroundColor:"#ffffff", useCORS:true, logging:false}, DOC_CAPTURE_W));
-    restore();
+  var blobP = html2canvas(el, captureOpts("doc", {scale:2, backgroundColor:"#ffffff", useCORS:true, logging:false}, DOC_CAPTURE_W))
+    .then(function(canvas){
+      return new Promise(function(ok, no){
+        canvas.toBlob(function(b){ if(b) ok(b); else no(new Error("สร้างรูปไม่ได้")); }, "image/png");
+      });
+    })
+    .then(function(b){ restore(); return b; }, function(e){ restore(); throw e; });
 
-    /* ลอง Clipboard API ก่อนเลย -- ไม่เช็ค isSecureContext */
-    if (navigator.clipboard && window.ClipboardItem) {
-      canvas.toBlob(async function(blob) {
-        try {
-          await navigator.clipboard.write([new ClipboardItem({"image/png": blob})]);
-          if(btn){ btn.textContent="✅ คัดลอกแล้ว!"; btn.disabled=false; }
-          setTimeout(function(){ if(btn) btn.textContent="📋 คัดลอกรูป"; }, 2500);
-        } catch(clipErr) {
-          /* Clipboard ไม่สำเร็จ → download แทน */
-          downloadCanvas(canvas, btn);
-        }
-      }, "image/png");
-    } else {
-      downloadCanvas(canvas, btn);
-    }
-
-  } catch(err) {
-    restore();
-    if(btn){ btn.textContent="📋 คัดลอกรูป"; btn.disabled=false; }
-    alert("เกิดข้อผิดพลาด: " + err.message);
+  function done() {
+    if(btn){ btn.textContent="✅ คัดลอกแล้ว!"; btn.disabled=false; }
+    setTimeout(function(){ if(btn) btn.textContent="📋 คัดลอกรูป"; }, 2500);
   }
-}
+  function fail() {
+    if(btn){ btn.textContent="📋 คัดลอกรูป"; btn.disabled=false; }
+    alert("คัดลอกรูปไม่สำเร็จ\nลองกด 'คัดลอกรูป' อีกครั้ง");
+  }
+  function write(data) {
+    return navigator.clipboard.write([new ClipboardItem({"image/png": data})]);
+  }
 
-function downloadCanvas(canvas, btn) {
-  var a = document.createElement("a");
-  a.download = "ใบส่งของ-" + invNo + ".png";
-  a.href = canvas.toDataURL("image/png");
-  a.click();
-  if(btn){ btn.textContent="📋 คัดลอกรูป"; btn.disabled=false; }
-  alert("ดาวน์โหลดรูปให้แล้ว\nนำไปแชร์ใน LINE ได้เลยครับ");
-}
-
-function fallbackDownload(canvas, btn) {
-  downloadCanvas(canvas, btn);
+  /* ต้องสั่งคัดลอกทันทีในจังหวะที่กดปุ่ม (Safari/iPad) โดยส่ง Promise ของรูปเข้าไป
+     คัดลอกไม่ได้ = แจ้งให้กดใหม่ ไม่ดาวน์โหลดไฟล์ */
+  var first;
+  try { first = write(blobP); } catch(e) { first = Promise.reject(e); }
+  first.then(done, function(){
+    blobP.then(write).then(done, fail);
+  });
 }
 /* -- END COPY IMAGE -- */
 
