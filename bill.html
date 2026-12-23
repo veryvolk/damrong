@@ -1430,7 +1430,6 @@ tr:not(:has(.row-clear.on)) .cell-edit.name-edit{padding-right:6px}
       <div id="docact" style="display:none;padding:12px 16px;gap:8px;flex-wrap:wrap;border-top:1px solid #c5d3ef;background:#fff">
         <button class="b-blue" onclick="saveBillOnly()" id="btn-save-bill">💾 บันทึกบิล</button>
         <button class="b-blue b-sm" id="btn-copy-img" onclick="copyImage()">📋 คัดลอกรูป</button>
-        <button class="b-green" onclick="savePNG()">🖼️ บันทึกรูป</button>
         <button onclick="saveBillToHistory();window.print()">🖨️ พิมพ์</button>
         <button onclick="clearInv()">➕ ใบใหม่</button>
       </div>
@@ -4230,43 +4229,6 @@ function captureOpts(id, opts, fixW) {
     }
   };
   return opts;
-}
-
-async function savePNG(){
-  saveBillToHistory();
-  var el=document.getElementById("doc");
-  if(!window.html2canvas){
-    alert("กำลังเปิดหน้าพิมพ์แทน");
-    window.print();
-    return;
-  }
-  /* ซ่อน hint + ปุ่มเพิ่มแถว ตอน capture */
-  var hints = el.querySelectorAll(".edit-hint, .add-row-btn");
-  var inputs = el.querySelectorAll(".cell-edit");
-  var oldPH = [];
-  hints.forEach(function(h){ h.style.display="none"; });
-  inputs.forEach(function(inp){
-    inp.style.border="1px solid transparent";
-    inp.style.background="transparent";
-    inp.style.boxShadow="none";
-    oldPH.push(inp.placeholder); inp.placeholder="";
-  });
-  var dShowP = el.querySelector(".bill-disc-show");
-  var dInpP = el.querySelector(".bill-disc-input");
-  if(dShowP && dInpP && (parseFloat(dInpP.value)||0) > 0){ dShowP.style.display="flex"; }
-  try {
-    var c=await html2canvas(el,captureOpts("doc",{scale:2,backgroundColor:"#fff",useCORS:true},DOC_CAPTURE_W));
-    var a=document.createElement("a");
-    a.download="ใบส่งของ-"+invNo+".png";a.href=c.toDataURL("image/png");a.click();
-  } catch(err){ alert("เกิดข้อผิดพลาด: "+err.message); }
-  /* restore */
-  hints.forEach(function(h){ h.style.display=""; });
-  inputs.forEach(function(inp,i){
-    inp.style.border=""; inp.style.background=""; inp.style.boxShadow="";
-    inp.placeholder=oldPH[i]||"";
-  });
-  var dShowP2 = el.querySelector(".bill-disc-show");
-  if(dShowP2) dShowP2.style.display="none";
 }
 
 /* -- HISTORY PAGE -- */
