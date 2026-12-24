@@ -1188,6 +1188,56 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   window.PRODKIT = { costFrom: costFrom, costOf: costOf, setCost: setCost, costAt: costAt, same: same, V4: V4, PR: PR, CT: CT, clean: clean, sk: sk, isFee: isFee, master: master, cats: cats, recs: recs, rows: rows, compose: compose, mirror: mirror, keyOf: keyOf, recOf: recOf, isHidden: isHidden, setPrice: setPrice, finalOf: finalOf };
 })();
 </script>
+<style>
+#vTools{display:none}
+.priceV2 main{max-width:1540px;padding:20px clamp(12px,2.6vw,40px)}
+.priceV2 #tKpis{display:grid;grid-template-columns:1fr 1fr 1fr 1.6fr;background:linear-gradient(115deg,#102d63,#205cc7);padding:18px 0;gap:0;border-radius:19px}
+.priceV2 #tKpis .kpi{min-width:0;background:transparent;border:none;border-radius:0;box-shadow:none;padding:6px 18px}
+.priceV2 #tKpis .kpi+.kpi{border-left:1px solid #ffffff42}
+.priceV2 #tKpis .kv{color:white;font-size:clamp(22px,2.2vw,32px);overflow-wrap:anywhere}
+.priceV2 #tKpis .kl{color:#dfebff;font-size:14px}
+.priceV2 #tCats{display:flex;overflow:auto;flex-wrap:nowrap;gap:10px;padding:2px 0 8px}
+.priceV2 #tCats .cat{flex:1 0 auto;min-height:72px;border-radius:15px;padding:10px 18px;font-size:16px}
+.priceV2 #tCats .cat.on{box-shadow:inset 0 0 0 1px #2367c6}
+.priceV2 .vIcon{font-size:29px;vertical-align:middle;margin-right:8px}
+.priceV2 #vTools.active{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0}
+.priceV2 #vTools input{flex:1;min-width:210px;max-width:100%;padding:12px;border:1px solid #c8d6ec;border-radius:12px;background:#fff;color:#14243e;font:inherit;font-size:16px}
+.priceV2 #vTools button,.priceV2 .vPane button,.priceV2 .sc{min-height:44px;font-size:15px}
+.priceV2 #vFilters{display:flex;overflow:auto;max-width:100%;gap:4px}
+.priceV2 #vFilters button{white-space:nowrap}
+.vList{background:white;border-radius:16px;border:1px solid #dae4f4;overflow:hidden}
+.vRow{display:grid;grid-template-columns:minmax(165px,2fr) .6fr .85fr 1fr 1.15fr 1fr 14px;width:100%;text-align:right;gap:10px;align-items:center;padding:17px 20px;border:0;border-top:1px solid #e6ecf7;background:white;color:#14243e;font:inherit;cursor:pointer}
+.vRow>span{min-width:0;overflow-wrap:anywhere}
+.vRow>span:first-child{text-align:left;display:flex;align-items:center}
+.vRow small,.vPane small{display:block;color:#526981;font-size:13px;font-weight:400;margin-top:4px}
+.vRow strong{color:#174fa9;font-size:20px}
+.vRow em{display:none}
+.vHead{background:#f4f8ff;font-size:14px;color:#506583;cursor:default}
+button.vRow:hover,button.vRow:focus-visible{background:#eef5ff}
+.vPane{position:fixed;inset:0 0 0 auto;margin:0;width:min(490px,100%);max-width:100%;height:100dvh;max-height:100%;box-sizing:border-box;padding:0 20px calc(30px + env(safe-area-inset-bottom));background:white;color:#14243e;border:0;overscroll-behavior:contain}
+.vPane::backdrop{background:#0d254a73}
+.vLine{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:15px 0;border-bottom:1px solid #e0e7f1}
+.vLine>div{min-width:0;overflow-wrap:anywhere}
+.vLine>div:last-child{text-align:right}
+.vTitle{position:sticky;top:0;background:white;z-index:1;font-size:19px}
+.vPane .pe{width:104px;min-height:46px}
+.vPane .tag{display:inline-block;margin:4px 0}
+.vNote{background:#fff4dc;color:#79490a;padding:12px;border-radius:12px;font-size:14px}
+@media(max-width:1050px){.priceV2 main{padding:12px}.vRow{padding:14px 10px;gap:6px;font-size:14px}.vRow strong{font-size:17px}.vRow .vIcon{font-size:22px}.priceV2 #tCats .cat{padding:8px 12px}.priceV2 #tKpis .kpi{padding:5px 12px}}
+@media(max-width:740px){
+.priceV2 #tKpis{grid-template-columns:1fr 1.3fr;row-gap:16px}
+.priceV2 #tCats .cat{min-height:62px}
+.priceV2 #vTools input{flex-basis:100%}
+.priceV2 #vFilters button{font-size:14px;padding:6px 8px}
+.vRow{grid-template-columns:1fr 1fr 1.25fr;gap:12px;text-align:left;padding:16px}
+.vRow>span:first-child{grid-column:1/3;font-size:16px}
+.vRow>span:nth-child(6){grid-area:1/3;text-align:right}
+.vRow>span:nth-child(5){text-align:right}
+.vRow em{display:block;font:13px sans-serif;color:#506583;margin-bottom:4px}
+.vRow>span:nth-child(2),.vRow>span:last-child,.vHead{display:none}
+}
+@media print{#vTools,.vPane{display:none!important}}
+</style>
 </head>
 <body>
 <div class="top">
@@ -1195,20 +1245,25 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 <div id="priceLayout" role="group" aria-label="รูปแบบหน้าราคา">
 <button type="button" aria-pressed="true">แบบเดิม</button>
 <button type="button" aria-pressed="false">แบบใหม่</button>
+<button type="button" aria-pressed="false">V2</button>
 </div>
 <script>
 (function(){
   var key='damrong.ui.price.layout.v1', buttons=document.querySelectorAll('#priceLayout button');
-  function apply(blue){
+  function apply(mode){
+    var blue=mode!=='classic';
+    document.body.classList.toggle('priceV2',mode==='v2');
     document.body.classList.toggle('priceBlue',blue);
     buttons[0].setAttribute('aria-pressed',String(!blue));
-    buttons[1].setAttribute('aria-pressed',String(blue));
+    buttons[1].setAttribute('aria-pressed',String(mode==='blue'));
+    buttons[2].setAttribute('aria-pressed',String(mode==='v2'));
   }
-  try{apply(localStorage.getItem(key)==='blue');}catch(e){apply(false);}
+  try{var saved=localStorage.getItem(key);apply(['blue','v2'].includes(saved)?saved:'classic');}catch(e){apply('classic');}
   buttons.forEach(function(button,i){
     button.onclick=function(){
-      apply(i===1);
-      try{localStorage.setItem(key,i?'blue':'classic');}catch(e){}
+      var mode=['classic','blue','v2'][i]; apply(mode);
+      document.dispatchEvent(new Event('price-layout-change'));
+      try{localStorage.setItem(key,mode);}catch(e){}
     };
   });
 })();
@@ -1237,7 +1292,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     <div class="kpis" id="tKpis"></div>
     <div class="cats" id="tCats"></div>
     <div id="tSubs"></div>
-    <div id="tBody"></div>
+    <div id="vTools"><input id="vSearch" type="search" placeholder="ค้นหาสินค้า ลูกค้า หรือแพ  ·  ⌘K" aria-label="ค้นหาสินค้า ลูกค้า หรือแพ"><div id="vFilters" class="seg"></div></div>
+<dialog id="vPane" class="vPane" aria-labelledby="vName"></dialog>
+<div id="tBody"></div>
   </section>
 
   <!-- ═══ ฐานข้อมูลสินค้า ═══ -->
@@ -1551,8 +1608,87 @@ function recvCost(sid, pid, name, day) {
   }); });
   return kg > 0 ? amt / kg : null;
 }
+var vFilter=0, vSelected=null, vDay='', vVisible=[];
+function vActive(){return document.body.classList.contains('priceV2') && S.view==='prod';}
+function vRange(values){
+  var numbers=values.filter(function(x){return x!=null;});
+  if(!numbers.length)return '—';
+  var lo=Math.min.apply(null,numbers),hi=Math.max.apply(null,numbers);
+  return num(lo)+(hi===lo?'':'–'+num(hi));
+}
+function vFacts(a){
+  var c=costNow(D.precByKey.get(a[0].key),S.day);
+  var known=a.filter(function(r){return r.price!=null && r.how!=='table';});
+  return {rows:a,cost:c,wait:known.length<a.length,loss:!!c&&known.some(function(r){return r.price<c.cost;}),
+    sold:vRange(known.map(function(r){return r.price;})),qty:num(a.reduce(function(s,r){return s+r.qty;},0))};
+}
+function vDraw(vis){
+  var groups=new Map(),q=$('vSearch').value.trim().toLowerCase();
+  vis.forEach(function(r){if(!groups.has(r.key))groups.set(r.key,[]);groups.get(r.key).push(r);});
+  var all=Array.from(groups.values()).map(vFacts);
+  var found=all.filter(function(g){return !q||g.rows.some(function(r){
+    return [r.name,r.key,r.cname,supName(r.sup.id),r.sub].join(' ').toLowerCase().includes(q);
+  });});
+  var tests=[function(){return true;},function(g){return g.wait;},function(g){return g.loss;},function(g){return !g.cost;}];
+  $('vFilters').innerHTML=['ทั้งหมด','รอตั้งราคา','ต่ำกว่าทุน','ไม่มีทุน'].map(function(label,i){
+    return '<button type="button" data-vf="'+i+'" class="'+(i===vFilter?'on':'')+'">'+label+' '+found.filter(tests[i]).length+'</button>';
+  }).join('');
+  vVisible=found.filter(tests[vFilter]);
+  var head='<div class="vRow vHead"><span>สินค้า / แพ</span><span>กก.</span><span>ทุน/กก.</span><span>ครั้งก่อน</span><span>ขายวันนี้</span><span>สถานะ</span><span></span></div>';
+  $('tBody').innerHTML='<p class="hint">ยอดด้านบนรวมทั้งวัน · กดสินค้าเพื่อดูทุกร้านและแก้ราคา · ช่วงราคาไม่รวมราคาตั้งที่ยังไม่ได้กรอกลงออเดอร์</p><div class="vList">'+head+
+    (vVisible.map(function(g,i){
+      var a=g.rows,r=a[0],sup=Array.from(new Set(a.map(function(x){return supName(x.sup.id);}))).join(', ');
+      var tag=(g.loss?'<b class="tag bad">ต่ำกว่าทุน</b> ':'')+(g.wait?'<b class="tag wait">รอตั้งราคา</b>':'');
+      if(!tag)tag=g.cost?'<b class="tag ok">ราคาครบ</b>':'<b class="tag mu">ไม่มีทุน</b>';
+      return '<button class="vRow" type="button" data-vi="'+i+'"><span><span class="vIcon">'+esc(CAT_ICON[r.cat])+'</span><b>'+esc(r.name)+'<small>'+esc(sup)+' · '+g.qty+' กก.</small></b></span><span>'+g.qty+'</span><span><em>ทุน/กก.</em>'+(g.cost?num(g.cost.cost):'—')+'</span><span><em>ครั้งก่อน</em>'+vRange(a.map(function(x){return x.prev?x.prev.price:null;}))+'</span><span><em>ขายวันนี้</em><strong>'+g.sold+'</strong></span><span>'+tag+'</span><span>›</span></button>';
+    }).join('')||'<p style="padding:20px">ไม่พบสินค้า <button type="button" class="btn ghost" id="vClear">ล้างตัวกรอง</button></p>')+'</div>';
+  var selected=all.find(function(g){return g.rows[0].key===vSelected;});
+  if(selected)vShow(selected);else vClose();
+}
+function vClose(){
+  vSelected=null;
+  if($('vPane').open)$('vPane').close();
+}
+function vShow(g){
+  var pane=$('vPane'),a=g.rows,r=a[0],k=r.key,scroll=pane.open?pane.scrollTop:0;
+  vSelected=k;
+  pane.innerHTML='<div class="vLine vTitle"><div id="vName">'+esc(CAT_ICON[r.cat])+' '+esc(r.name)+'<small>'+thDate(S.day,true)+' · '+g.qty+' กก.</small></div><button class="btn ghost" type="button" id="vClose">ปิด ✕</button></div>'+
+    '<p class="vNote">แก้ราคาแล้วออกจากช่องจะบันทึกทันทีทั้งใน POS และราคาตั้งสินค้า ส่วนต้นทุนจะมีผลตั้งแต่วันที่เลือกจนกว่าจะแก้ใหม่</p>'+
+    '<div class="vLine"><b>ต้นทุน / กก.</b><div>'+costCell(k,D.precByKey.get(k),S.day,null,null)+'</div></div>'+
+    a.map(function(x){
+      var delta=g.cost&&x.price!=null&&x.how!=='table'?r2(x.price-g.cost.cost):null;
+      return '<div class="vLine"><div><b>'+esc(x.cname)+'</b> · '+num(x.qty)+' กก.<br>'+statusTag(x)+'<small>ครั้งก่อน '+prevCell(x)+'</small></div><div>'+priceCell(x)+(delta==null?'':'<small class="'+(delta<0?'tag bad':'')+'">ส่วนต่าง '+(delta>0?'+':'')+num(delta)+' บาท/กก.</small>')+'</div></div>';
+    }).join('')+
+    '<p><button type="button" class="btn ghost" data-hprod="'+esc(k)+'">ดูประวัติสินค้า ›</button></p>';
+  if(a.filter(function(x){return !x.billed;}).length>1)pane.insertAdjacentHTML('beforeend','<button type="button" class="btn ghost" data-setall="'+esc(k)+'" data-scope="p">ตั้งราคาเดียวกันทุกร้านที่ยังไม่ออกบิล</button>');
+  if(!pane.open)pane.showModal();
+  pane.scrollTop=scroll;
+}
+function vInit(){
+  var pane=$('vPane');
+  document.addEventListener('price-layout-change',function(){vClose();if(S.tab==='today')renderToday();});
+  $('vSearch').oninput=renderToday;
+  $('vFilters').onclick=function(e){if(e.target.dataset.vf!=null){vFilter=Number(e.target.dataset.vf);renderToday();}};
+  $('tBody').addEventListener('click',function(e){
+    var b=e.target.closest('[data-vi]');
+    if(b)vShow(vVisible[Number(b.dataset.vi)]);
+    if(e.target.id==='vClear'){S.cat='all';S.sub='*';vFilter=0;$('vSearch').value='';renderToday();}
+  });
+  pane.oncancel=function(){vSelected=null;};
+  pane.onclick=function(e){if(e.target.id==='vClose'||e.target.closest('[data-hprod]'))vClose();};
+  pane.onchange=function(e){if(e.target.classList.contains('ce'))onInlineChange(e);else onPriceChange(e);};
+  pane.onkeydown=function(e){if(e.key==='Enter'&&e.target.matches('input.pe'))e.target.blur();};
+  document.addEventListener('keydown',function(e){
+    if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'&&S.tab==='today'&&vActive()&&!pane.open){
+      e.preventDefault();$('vSearch').focus();$('vSearch').select();
+    }
+  });
+}
 function renderToday() {
   var day = S.day, rows = todayRows(day);
+  if(vDay!==day){vDay=day;vClose();vFilter=0;$('vSearch').value='';}
+  $('vTools').classList.toggle('active',vActive());
+  $('tCopy').textContent=vActive()?'📋 คัดลอกทั้งหมวด':'📋 คัดลอก';
   $('day').value = day;
   $('dLabel').textContent = thDate(day, true) + (day === todayISO() ? ' · วันนี้' : '');
   var custs = new Set(rows.map(function (r) { return r.cid; })), prods = new Set(rows.map(function (r) { return r.key; }));
@@ -1562,7 +1698,7 @@ function renderToday() {
   var cnt = {}; CATS.forEach(function (c) { cnt[c] = new Set(); }); rows.forEach(function (r) { cnt[r.cat].add(S.view === 'cust' ? r.cid : S.view === 'sup' ? r.sup.id + '|' + r.key : r.key); });
   if (S.cat !== 'all' && !cnt[S.cat]) S.cat = 'all';
   $('tCats').innerHTML = '<button class="cat' + (S.cat === 'all' ? ' on' : '') + '" data-cat="all">ทั้งหมด</button>' + CATS.filter(function (c) { return cnt[c].size || S.cat === c; }).map(function (c) {
-    return '<button class="cat' + (S.cat === c ? ' on' : '') + '" data-cat="' + esc(c) + '">' + CAT_ICON[c] + ' ' + esc(c) + '<span class="n">' + cnt[c].size + '</span></button>';
+    return '<button class="cat' + (S.cat === c ? ' on' : '') + '" data-cat="' + esc(c) + '">' + (vActive()?'<span class="vIcon">'+esc(CAT_ICON[c])+'</span>':CAT_ICON[c]) + ' ' + esc(c) + '<span class="n">' + cnt[c].size + '</span></button>';
   }).join('');
   /* หมวดย่อย: เฉพาะที่มีของสั่งวันนี้ */
   var subsHtml = '';
@@ -1576,6 +1712,7 @@ function renderToday() {
   } else S.sub = '*';
   $('tSubs').innerHTML = subsHtml;
   var vis = rows.filter(function (r) { return (S.cat === 'all' || r.cat === S.cat) && (S.sub === '*' || r.sub === S.sub); });
+  if(vActive()){vDraw(vis);return;}
   if (!rows.length) { $('tBody').innerHTML = '<div class="panel"><div class="empty">' + thDate(day, true) + ' ยังไม่มีออเดอร์ใน POS</div></div>'; return; }
   var editable = true;
   $('tBody').innerHTML = (editable ? '<p class="hint" style="margin:0 0 10px">✎ แก้ราคาในช่องได้เฉพาะออเดอร์ที่ยังไม่ออกบิล → บันทึกลงออเดอร์ใน POS ทันที (ตอนสร้างบิลจะใช้ราคานี้ · ออเดอร์ร่างต้องยืนยันใน POS ก่อน) และอัปเดตราคาตั้งในฐานข้อมูลสินค้าเป็นราคาล่าสุดที่แก้ · ช่องต้นทุน ✎ = ต้นทุนของวันนี้ บันทึกลงฐานข้อมูลสินค้า (ใช้ต่อไปจนกว่าจะแก้ · ย้อนได้ในฐานข้อมูล)</p>' : '') +
@@ -2390,7 +2527,11 @@ function init() {
   $('dPrev').onclick = function () { S.day = addDays(S.day, -1); S.open = {}; render(); };
   $('dNext').onclick = function () { S.day = addDays(S.day, 1); S.open = {}; render(); };
   $('dToday').onclick = function () { S.day = todayISO(); S.open = {}; render(); };
-  $('tCopy').onclick = copyToday;
+  vInit();
+  $('tCopy').onclick = function(){
+    if(vActive()&&!confirm('คัดลอกช่วงราคาภายในร้านตามหมวดและหมวดย่อยที่เลือก รวมทุกร้านโดยไม่ใช้คำค้นและตัวกรองสถานะ?'))return;
+    copyToday();
+  };
   document.querySelectorAll('.tab').forEach(function (b) { b.onclick = function () { S.tab = b.dataset.tab; showTab(); }; });
   document.body.addEventListener('click', function (e) {
     if (e.target.matches && e.target.matches('input.pe')) return;
