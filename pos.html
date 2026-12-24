@@ -1107,6 +1107,160 @@ body.navc main{padding-left:max(18px,env(safe-area-inset-left))}
 #boxBillFoot{margin-top:14px}
 @media(max-width:700px){.bgrid-tick{grid-template-columns:1fr auto!important}.bgrid-tick>.field:nth-child(2),.bgrid-tick>.field:nth-child(3){grid-column:1 / -1}}
 </style>
+<style id="pos-sea-ui">
+.pos-pick{min-width:0;container-type:inline-size}
+#skuCategories{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:15px 0 18px}
+#skuCategories button{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:6px;border:1px solid #d5e1f1;background:#f7faff;border-radius:15px;color:#173661;min-height:94px;padding:10px 2px;font:inherit;font-size:15px;font-weight:700;line-height:1.3;position:relative;transition:background .12s,border-color .12s;touch-action:manipulation}
+#skuCategories .emoji{font:38px/1.12 "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+#skuCategories [aria-pressed=true]{background:#e5f0ff;color:#164fa8;box-shadow:inset 0 0 0 1px #2367c6;border-color:#2367c6}
+#skuCategories [aria-pressed=true]::after{content:"✓";position:absolute;right:5px;top:5px;background:#2367c6;color:white;font-size:12px;border-radius:50%;width:17px;height:17px;line-height:17px}
+@media(hover:hover){#skuCategories button:hover{border-color:#2367c6;background:#eaf3ff}}
+#skuCategories button:focus-visible{outline:3px solid #659ceb;outline-offset:2px}
+@container(min-width:780px){#skuCategories{grid-template-columns:repeat(8,minmax(0,1fr))}}
+@container(max-width:460px){#skuCategories{gap:6px}#skuCategories button{min-height:80px;font-size:14px}#skuCategories .emoji{font-size:32px}#skuCategories [aria-pressed=true]::after{width:14px;height:14px;line-height:14px;font-size:10px;top:3px;right:3px}}
+@container(max-width:360px){#skuCategories button{font-size:13px}#skuCategories .emoji{font-size:29px}}
+#page-pos .pos-pick .tilegrid{grid-template-columns:repeat(auto-fill,minmax(min(100%,146px),1fr))}
+#page-pos .pos3 .panel,.pos-cart .cart{box-shadow:0 7px 22px #122e6510;border:1px solid #dae4f2;background:white;border-radius:20px}
+#page-pos .pos3 .panel{padding:20px}
+#page-pos .pos3 .view-title{margin-bottom:17px;align-items:center}
+#page-pos .pos3 h2{font-size:19px;display:flex;align-items:center;letter-spacing:0}
+#page-pos .stepn{border-radius:10px;width:29px;height:29px;font-size:15px;background:#e6efff;color:#1f57ba;font-weight:800}
+#page-pos .stepn.light{color:white;background:#ffffff29;width:25px;height:25px;font-size:14px}
+#page-pos .pos3 .btn.secondary{color:#305b98;background:#eff5ff;border:1px solid #d9e6fa;box-shadow:none;font-size:13px}
+.posSearch{position:relative;color:#416ea9}
+.posSearch svg{position:absolute;left:15px;top:50%;transform:translateY(-50%)}
+#page-pos .posSearch input{padding-left:44px!important;background:#f6f9fe!important;border-color:#d5e1f0!important;height:50px}
+#page-pos .posSearch input:focus{border-color:#3274d2!important;background:#fff!important}
+#page-pos #posCustomer{font-weight:700;color:#163f80}
+#page-pos .label{display:flex;gap:7px;align-items:center;font-size:14px;margin-bottom:8px;color:#334f73}
+.pos-cust .label svg{color:#4b75ac;width:17px}
+.pos-cust .field{margin-bottom:18px}
+.pos-cust .field input,.pos-cust textarea{border-color:#d9e3f0;font-size:15px;color:#17345a;padding:12px;border-radius:12px}
+#page-pos input::placeholder,#page-pos textarea::placeholder{color:#6a7e97;opacity:1}
+#skuCategories{gap:10px;margin:16px 0 22px}
+#skuCategories button{background:var(--tone,#eef4fc);color:#173458;border-color:transparent;min-height:96px;gap:7px;transition:background-color .15s,box-shadow .15s}
+#skuCategories button:nth-child(1){--tone:#fff6da}
+#skuCategories button:nth-child(2){--tone:#f4edff}
+#skuCategories button:nth-child(3){--tone:#fff0e6}
+#skuCategories button:nth-child(4){--tone:#ffeaee}
+#skuCategories button:nth-child(5){--tone:#e4f6f2}
+#skuCategories button:nth-child(6){--tone:#e4f2ff}
+#skuCategories button:nth-child(7){--tone:#f6f1e9}
+#skuCategories button:nth-child(8){--tone:#edf0fc}
+#skuCategories .emoji{font-size:39px;filter:drop-shadow(0 3px 2px #11275419)}
+#skuCategories button:hover{background:var(--tone);border-color:#8fb2e7;box-shadow:0 3px 8px #15377512}
+#skuCategories button[aria-pressed=true]{background:linear-gradient(145deg,#3176de,#174eb3);color:#fff;border-color:#1b5dc5;box-shadow:0 5px 12px #1453b72e}
+#skuCategories button[aria-pressed=true]::after{background:#fff;color:#1556be;top:7px;right:7px}
+.picksec{padding-top:15px;border-top:1px solid #e6ecf5;align-items:center;margin-bottom:14px}
+.picksec b{font-size:16px;color:#152f55}.picksec span{font-size:13px;color:#506d91}
+#page-pos .pos-pick .tilegrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}
+#page-pos .tile{border:1px solid #dce5f1;border-radius:14px;min-height:94px;padding:14px;gap:9px;justify-content:space-between}
+#page-pos .tile.in{border-color:#8fb7ee;background:#f3f8ff}
+#page-pos .tile .t-name{font-size:15px;color:#142f52;line-height:1.5;padding-right:0}
+#page-pos .tile.in .t-name{padding-right:42px}
+#page-pos .tile .t-meta{font-size:18px;color:#1457ba;font-weight:800}
+.t-meta small{font-size:12px;color:#627998;font-weight:500}
+#page-pos .tile .t-badge{top:12px;right:9px;background:#205dc0}
+#page-pos .tile .plus{position:absolute;bottom:12px;right:12px;display:grid;place-items:center;background:#e6f0ff;color:#195cb9;width:26px;height:26px;border-radius:9px;font-size:20px;font-weight:500;line-height:1}
+#page-pos .tile:hover .plus{background:#1f61c7;color:#fff}
+.cart-head{background:linear-gradient(120deg,#112f66,#205bb1);padding:18px 20px}
+.cart-kicker{opacity:1;font-size:14px;color:#e4efff}.cart-cust{margin-top:5px;font-size:20px}
+.cart-kg{border:1px solid #ffffff26;background:#ffffff17;font-size:21px}
+.cart-body{padding:16px 15px 6px}
+.cartrow{background:#f7faff;border-color:#dfe8f6;padding:11px 12px}
+.cartrow .cr-bot{gap:6px}.cartrow .itemProdName{color:#132f50}
+.cartrow .x{color:#7e95b2}
+.stepper button{background:#e4eeff;color:#1e58ac;height:38px}
+.pricebox{height:38px}.cr-amt{font-size:15px;color:#174d9b}
+.cr-cap{font-size:12px;color:#627794}
+.cart-foot{background:#f5f9ff;padding:16px 18px 18px}
+#page-pos .posmoney .tot{color:#122d58;font-size:16px;align-items:center}
+#page-pos .tot span:last-child{color:#124ea6;font-size:26px}
+#page-pos .posmoney .muted{font-size:12px;color:#5c7491}
+#page-pos #confirmOrder{background:linear-gradient(115deg,#128451,#087245)!important;color:white;border:1px solid #097047;box-shadow:0 4px 10px #06754b20!important;gap:8px;min-height:52px}
+#page-pos .cart-sub{margin-top:11px;grid-template-columns:repeat(2,minmax(0,1fr))}
+#page-pos .cart-sub button,#page-pos #confirmOrder{display:flex;align-items:center;justify-content:center}
+#page-pos .cart-sub button{min-height:44px;padding:8px 3px;gap:6px;font-size:14px;line-height:1.4;border:1px solid;box-shadow:none}
+#page-pos .cart-sub svg,#page-pos #confirmOrder svg{flex:none}
+#page-pos #saveDraft{background:#fff4d9;color:#875000;border-color:#efcf88}
+#page-pos #resetOrder{background:#fff4f4;color:#ab2938;border-color:#f2bdc3}
+#page-pos #resetOrder:hover,#page-pos #resetOrder:focus-visible{background:#ffe2e6;border-color:#dd7b89}
+#page-pos .cartrow .x{color:#b54252;background:#fff0f1}
+#page-pos .cartrow .x:hover{background:#ffdde1;color:#941b2b}
+@media(max-width:380px){#page-pos .cart-sub button{font-size:13px;gap:4px}#page-pos .cart-sub svg{width:15px}}
+@media(min-width:901px) and (max-width:1320px){
+.pos-cust .panel{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px}
+.pos-cust .panel .field{margin:0}
+.pos-cust .panel .view-title{grid-column:1/-1;margin-bottom:4px!important}
+.pos-cust .divider{display:none}
+.pos-cust #customerCard,.pos-cust #customerMissing{grid-column:1/-1;grid-row:3}
+.pos-cust .field:has(#orderDate){grid-area:2/2}
+.pos-cust .field:has(#posCustomer){align-self:end}
+.pos-cust textarea{height:48px}
+}
+@media(max-width:900px) and (min-width:641px){
+.pos-cust .panel{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px}
+.pos-cust .panel .field{margin:0}
+.pos-cust .panel .view-title{grid-column:1/-1;margin-bottom:4px!important}
+.pos-cust .divider{display:none}
+.pos-cust #customerCard,.pos-cust #customerMissing{grid-column:1/-1;grid-row:3}
+.pos-cust .field:has(#orderDate){grid-area:2/2}
+.pos-cust .field:has(#posCustomer){align-self:end}
+.pos-cust textarea{height:48px}
+}
+@container(max-width:540px){
+#page-pos .pos-pick .tilegrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+#skuCategories{gap:7px}
+#skuCategories button{min-height:83px;font-size:14px}
+#skuCategories .emoji{font-size:33px}
+#page-pos .tile{padding:11px;min-height:88px}
+}
+@media(max-width:640px){
+#page-pos .pos3 .panel{padding:14px}#page-pos .pos-cust .field{margin-bottom:10px}
+#page-pos .pos-cust .divider{margin:11px 0}
+#page-pos .pos-cust textarea{height:47px}
+#skuCategories{margin:12px 0 15px}
+#page-pos .tile .t-name{font-size:14px}
+#page-pos .tile .t-meta{font-size:16px}
+}
+@container(max-width:340px){
+#skuCategories .emoji{font-size:29px}#skuCategories button{font-size:13px;min-height:77px}
+#skuCategories button[aria-pressed=true]::after{right:3px;top:3px}
+#page-pos .tile .plus{width:21px;height:21px;bottom:10px;right:8px}
+}
+#page-pos .tile{container-type:inline-size}
+#page-pos .tile.in .t-name{padding-right:64px;overflow-wrap:anywhere}
+@container(max-width:158px){
+#page-pos .tile.in .t-name{padding-right:0}
+#page-pos .tile.in .plus{display:none}
+#page-pos .tile.in .t-badge{position:static;align-self:flex-start;margin-top:-3px;order:2}
+#page-pos .tile.in .t-meta{order:3}
+}
+@media(min-width:641px) and (max-width:1320px){.pos-cust .field textarea{min-height:48px;height:48px}}
+@media(max-width:640px){.pos-cust .field textarea{min-height:44px;height:44px}}
+
+main:has(#page-pos.active)>.topbar{background:linear-gradient(108deg,#0c2654,#194a9d 65%,#1664b9);position:relative;border:none}
+main:has(#page-pos.active)>.topbar h1{color:white}
+main:has(#page-pos.active)>.topbar .sub{color:#dae8ff}
+.topbar .posSeaWave{display:none;pointer-events:none}
+main:has(#page-pos.active)>.topbar .posSeaWave{display:block;position:absolute;inset:0 0 0 auto;height:100%;width:62%;opacity:.16}
+#page-pos .pos3{min-width:0}
+#page-pos #frequentProducts[hidden]{display:none!important}
+#skuCategories button{overflow-wrap:anywhere;min-width:0}
+#page-pos .tile .t-meta,#page-pos .tile .t-sub{padding-right:25px;overflow-wrap:anywhere}
+#page-pos .tile .t-name{overflow-wrap:anywhere}
+#page-pos #pickMore{margin-top:10px}
+#page-pos #confirmOrder:disabled,#page-pos #saveDraft:disabled{opacity:.55;cursor:not-allowed}
+#page-pos #saveDraft:hover{background:#ffebba}
+#page-pos .pos3 .field{min-width:0}
+@media(max-width:640px){#page-pos .pos3 .view-title{margin-bottom:12px}}
+@container(max-width:158px){#page-pos .tile.in .t-meta,#page-pos .tile.in .t-sub{padding-right:0}}
+
+@media(min-width:1000px) and (max-width:1120px){body:not(.navc) .pos-cust .panel{display:block}body:not(.navc) .pos-cust .panel .field{margin-bottom:10px}}
+#page-pos .pos-cust .kv b{overflow-wrap:anywhere}
+#page-pos .posSearch input{min-width:0}
+
+</style>
 </head>
 <body>
 <style>/* HUBNAV v4 · 10 ธ.ค. 2026 — ปุ่มสลับหน้า หน้าแรก / POS / บิล / รายงาน / ราคา ที่มุมขวาบนของหัวแต่ละหน้า (จอแคบ = ปุ่มเดียวเปิดเมนู)
@@ -1238,7 +1392,7 @@ body.navc main{padding-left:max(18px,env(safe-area-inset-left))}
   <div class="sidefoot">V7 · ใช้ราคา/ลูกค้า/บิลจากระบบใบส่งของ v137 (Chrome เดียวกัน)<br>ยืนยันหน้ากล่อง → ไปกดสร้างบิลในระบบใบส่งของ<br>เก็บข้อมูลใน Browser • สำรอง JSON ทุกวัน</div>
 </aside>
 <main>
- <div class="topbar"><div class="tbl"><button type="button" class="navtog" id="navToggle" onclick="toggleNav()" aria-label="เมนู">☰</button><div><h1 id="pageTitle">รับออเดอร์ (POS)</h1><div class="sub">แพหมึกดำรงค์ · รับออเดอร์ก่อน แล้วรวมยอดไปสั่งแพต้นทาง</div></div></div><div class="row" style="gap:8px"><span class="pill" id="invPill"></span><span class="pill">● LOCAL · ออฟไลน์ 100%</span></div></div>
+ <div class="topbar"><svg class="posSeaWave" viewBox="0 0 920 90" preserveAspectRatio="none" fill="none" stroke="#9fe1ff" aria-hidden="true"><path d="M0 63 C140 76 200 -34 345 23 S510 100 650 30 S800 18 920 44"/><path d="M0 68 C140 83 200 -28 345 29 S510 102 650 33 S800 18 920 44"/><path d="M0 73 C140 90 200 -22 345 35 S510 104 650 36 S800 18 920 44"/><path d="M0 78 C140 97 200 -16 345 41 S510 106 650 39 S800 18 920 44"/><path d="M0 83 C140 104 200 -10 345 47 S510 108 650 42 S800 18 920 44"/><path d="M0 88 C140 111 200 -4 345 53 S510 110 650 45 S800 18 920 44"/><path d="M0 93 C140 118 200 2 345 59 S510 112 650 48 S800 18 920 44"/><path d="M0 98 C140 125 200 8 345 65 S510 114 650 51 S800 18 920 44"/><path d="M0 103 C140 132 200 14 345 71 S510 116 650 54 S800 18 920 44"/><path d="M0 108 C140 139 200 20 345 77 S510 118 650 57 S800 18 920 44"/></svg><div class="tbl"><button type="button" class="navtog" id="navToggle" onclick="toggleNav()" aria-label="เมนู">☰</button><div><h1 id="pageTitle">รับออเดอร์ (POS)</h1><div class="sub">แพหมึกดำรงค์ · รับออเดอร์ก่อน แล้วรวมยอดไปสั่งแพต้นทาง</div></div></div><div class="row" style="gap:8px"><span class="pill" id="invPill"></span><span class="pill">● LOCAL · ออฟไลน์ 100%</span></div></div>
  <section class="section active" id="page-pos">
    <div class="metrics" id="metrics"></div>
    <div class="panel flow-compact" id="flowPanel"></div>
@@ -1246,20 +1400,20 @@ body.navc main{padding-left:max(18px,env(safe-area-inset-left))}
     <div class="pos-cust">
       <div class="panel">
         <div class="view-title"><h2><span class="stepn">1</span>ลูกค้า</h2><button class="btn secondary sm" onclick="openCustomerModal()">+ ลูกค้าใหม่</button></div>
-        <div class="field"><input id="posCustomer" class="bigsearch" list="customerChoices" placeholder="🔍 พิมพ์ชื่อลูกค้า" autocomplete="off" aria-label="ค้นหา / เลือกชื่อลูกค้า"><datalist id="customerChoices"></datalist></div>
+        <div class="field"><div class="posSearch"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-5h4a6 6 0 0 1 6 5v2"/></svg><input id="posCustomer" class="bigsearch" list="customerChoices" placeholder="พิมพ์ชื่อลูกค้า" autocomplete="off" aria-label="ค้นหา / เลือกชื่อลูกค้า"></div><datalist id="customerChoices"></datalist></div>
         <div id="customerCard" class="customer-detail" style="display:none"></div>
         <div id="customerMissing" class="hint">พิมพ์ชื่อลูกค้า — มีทั้งลูกค้าใน POS และลูกค้าจากประวัติบิล หรือกด “+ ลูกค้าใหม่”</div>
         <div class="divider"></div>
-        <div class="field"><label class="label" for="orderDate">วันที่ส่ง / วันที่รวมยอด *</label><input type="date" id="orderDate"></div>
-        <div class="field"><label class="label" for="orderTransport">ขนส่งออเดอร์นี้</label><input id="orderTransport" placeholder="ค่าเริ่มต้นจากลูกค้า แก้เฉพาะออเดอร์นี้ได้"></div>
-        <div class="field" style="margin-bottom:0"><label class="label" for="orderNote">หมายเหตุ</label><textarea id="orderNote" rows="2" placeholder="คำขอของลูกค้า / รายละเอียดอื่น ๆ"></textarea></div>
+        <div class="field"><label class="label" for="orderDate"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M7 14h2m3 0h2M7 17h2"/></svg>วันที่ส่ง / วันที่รวมยอด *</label><input type="date" id="orderDate"></div>
+        <div class="field"><label class="label" for="orderTransport"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17V5h12v12H9M15 9h4l3 5v3h-1m-6 0h1M3 17h1"/><circle cx="6.5" cy="17" r="2.5"/><circle cx="18.5" cy="17" r="2.5"/></svg>ขนส่งออเดอร์นี้</label><input id="orderTransport" placeholder="ค่าเริ่มต้นจากลูกค้า แก้เฉพาะออเดอร์นี้ได้"></div>
+        <div class="field" style="margin-bottom:0"><label class="label" for="orderNote"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14v12l-6 6H5zM13 21v-6h6M8 8h8M8 12h4"/></svg>หมายเหตุ</label><textarea id="orderNote" rows="2" placeholder="คำขอของลูกค้า / รายละเอียดอื่น ๆ"></textarea></div>
       </div>
     </div>
     <div class="pos-pick">
       <div class="panel">
         <div class="view-title"><h2><span class="stepn">2</span>เลือกสินค้า</h2><button class="btn secondary sm" onclick="openProductModal()">+ สินค้าใหม่</button></div>
-        <input id="prodSearch" class="bigsearch" placeholder="🔍 ค้นหาสินค้า เช่น ลอก 00, กุ้งขาว 35 — Enter = เพิ่ม 5 กก." autocomplete="off" aria-label="ค้นหาสินค้า">
-        <div id="prodSearchResults"></div>
+        <div class="posSearch"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input id="prodSearch" class="bigsearch" placeholder="ค้นหาสินค้า เช่น กุ้งขาว 40" autocomplete="off" aria-label="ค้นหาสินค้า"></div>
+        <div id="skuCategories" role="group" aria-label="หมวดสินค้า"></div><div id="prodSearchResults" aria-live="polite"></div>
         <div id="frequentProducts" aria-live="polite"></div>
       </div>
     </div>
@@ -1273,8 +1427,8 @@ body.navc main{padding-left:max(18px,env(safe-area-inset-left))}
         </div>
         <div class="cart-foot">
           <div id="posMoney" class="posmoney"></div>
-          <button id="confirmOrder" class="btn cart-confirm">✓ ยืนยันออเดอร์</button>
-          <div class="cart-sub"><button id="saveDraft" class="btn secondary sm">บันทึกร่าง</button><button id="resetOrder" class="btn outline sm">ล้างใบออเดอร์</button></div>
+          <button id="confirmOrder" class="btn cart-confirm"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="m7.8 12 2.9 3 5.7-6"/></svg>ยืนยันออเดอร์</button>
+          <div class="cart-sub"><button id="saveDraft" class="btn secondary sm"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M5 3h11l4 4v14H4V3zM8 3v6h8V3M8 21v-7h8v7"/></svg>บันทึกร่าง</button><button id="resetOrder" class="btn outline sm"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M3 6h18m-13 0V3h8v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>ล้างใบออเดอร์</button></div>
           <div id="afterConfirm"></div>
           <div id="editingNotice" class="page-note"></div>
         </div>
@@ -1861,8 +2015,74 @@ function customerFavorites(cid){
  return [...stats.values()].sort((a,b)=>b.count-a.count||b.lastDate.localeCompare(a.lastDate)||b.totalQty-a.totalQty);
 }
 // V7.2: ปุ่มสินค้าเป็น tile · tile ที่อยู่ในใบออเดอร์แล้วจะมีป้ายจำนวน
-function tileHtml(name,meta,sub,onclick){const pr=invPrice(name).e;const priceTxt=pr&&n(pr.price)?money(pr.price):'ยังไม่มีราคา';return `<button type="button" class="tile${pr&&n(pr.price)?'':' nopr'}" data-k="${esc(skuKey(name))}" onclick="${onclick}" title="คลิก = เพิ่ม 5 กก."><span class="t-name">${esc(name)}</span><span class="t-meta">${esc(meta||priceTxt)}</span>${sub?`<span class="t-sub">${esc(sub)}</span>`:''}<span class="t-badge"></span></button>`}
+function tileHtml(name,meta,sub,onclick){const pr=invPrice(name).e;const priceTxt=pr&&n(pr.price)?money(pr.price):'ยังไม่มีราคา';return `<button type="button" class="tile${pr&&n(pr.price)?'':' nopr'}" data-k="${esc(skuKey(name))}" onclick="${onclick}" title="คลิก = เพิ่ม 5 กก."><span class="t-name">${esc(name)}</span><span class="t-meta">${esc(meta||(pr&&n(pr.price)?priceTxt+" / กก.":priceTxt))}</span>${sub?`<span class="t-sub">${esc(sub)}</span>`:''}<span class="plus" aria-hidden="true">+</span><span class="t-badge"></span></button>`}
+// Category browsing is transient. Keep the original search, favorites and order controls.
+let pickMode='fav', pickCategory='', pickList=[], pickLimit=36;
+function buildPickList(){
+ const K=window.PRODKIT,master=K&&K.master(),blocked=new Set(),seen=new Set(),out=[];
+ if(master){
+  K.recs().forEach(r=>{if(r&&(r.hidden||r.mergedInto)){
+   [r.key,r.code,r.orig,r.name,r.full].filter(Boolean).forEach(s=>blocked.add(skuKey(s)));
+  }});
+  INV.prices.forEach(p=>{if(p.alias&&p.code)blocked.add(skuKey(p.code))});
+ }
+ function add(name,full,fromTable){
+  name=String(name||'').trim();
+  const key=skuKey(name),p=INV.priceByKey.get(key);
+  if(!key||seen.has(key)||isFeeItem(name)||p?.category==='ค่าส่ง'||(master&&p?.alias))return;
+  if(!fromTable&&blocked.has(key))return;
+  const guess=p?.category&&CAT_ORDER.includes(p.category)?p.category:posCatOf(name);
+  const cat=CAT_ORDER.includes(guess)?guess:'อื่นๆ';
+  seen.add(key);
+  out.push({name,full:full&&full!==name?full:'',cat,sub:p?.sub||''});
+ }
+ priceCatalog().forEach(p=>add(p.code,p.name,true));
+ db.products.forEach(p=>add(p.name,'',false));
+ return out;
+}
+function renderPickBar(){
+ const bar=$('skuCategories');
+ const names=[...new Set(CAT_ORDER)].filter(c=>c&&c!=='ค่าส่ง');
+ if(pickMode==='cat'&&!names.includes(pickCategory))pickMode='fav';
+ const choices=[['fav','สั่งบ่อย','⭐'],...names.map(c=>['cat',c,Object.prototype.hasOwnProperty.call(CAT_ICON,c)?CAT_ICON[c]:'📦']),['all','ทั้งหมด','🗂️']];
+ const signature=JSON.stringify(choices);
+ if(bar.dataset.choices!==signature){
+  bar.dataset.choices=signature;
+  bar.replaceChildren(...choices.map(([mode,name,icon])=>{
+   const b=document.createElement('button'),symbol=document.createElement('span');
+   b.type='button';b.dataset.mode=mode;b.dataset.name=name;
+   symbol.className='emoji';symbol.setAttribute('aria-hidden','true');symbol.textContent=icon||'📦';
+   b.append(symbol,document.createTextNode(name));
+   b.onclick=()=>{pickMode=mode;pickCategory=name;pickLimit=36;
+    if(mode==='fav')$('prodSearch').value='';
+    renderSearch();
+   };
+   return b;
+  }));
+ }
+ for(const b of bar.children)b.setAttribute('aria-pressed',String(b.dataset.mode===pickMode&&(pickMode!=='cat'||b.dataset.name===pickCategory)));
+}
+function renderSearch(){
+ const q=$('prodSearch').value.trim(),el=$('prodSearchResults');
+ if(q&&pickMode==='fav')pickMode='all';
+ renderPickBar();
+ $('frequentProducts').hidden=pickMode!=='fav';
+ if(pickMode==='fav'||(pickMode==='all'&&q)){renderOriginalSearch();return}
+ const parts=q.split(/\s+/).map(skuKey).filter(Boolean);
+ if(!pickList)pickList=buildPickList();
+ const matches=pickList.filter(p=>(pickMode==='all'||p.cat===pickCategory)&&parts.every(t=>skuKey(p.name+' '+p.full+' '+p.sub).includes(t)));
+ const list=matches.slice(0,pickLimit);
+ window._searchNames=list.map(p=>p.name);
+ const label=pickMode==='all'?'ทั้งหมด':pickCategory;
+ el.innerHTML='<div class="picksec"><b>'+esc(label)+' · '+matches.length+' รายการ</b><span>แตะเพื่อเพิ่ม 5 กก.</span></div>'+
+  (list.length?'<div class="tilegrid">'+list.map((r,i)=>tileHtml(r.name,null,r.full,'addSearchIdx('+i+')')).join('')+'</div>':'<div class="pickempty">ไม่พบสินค้าในหมวดนี้ <button type="button" class="btn secondary sm" id="pickEverywhere">ดูทุกหมวด</button></div>')+
+  (list.length<matches.length?'<button type="button" class="cart-add" id="pickMore">แสดงเพิ่ม ('+(matches.length-list.length)+')</button>':'');
+ if($('pickMore'))$('pickMore').onclick=()=>{pickLimit+=36;renderSearch()};
+ if($('pickEverywhere'))$('pickEverywhere').onclick=()=>{pickMode='all';renderSearch()};
+ syncTiles();
+}
 function renderFrequentProducts(){
+ pickList=null;renderSearch();
  const target=$('frequentProducts');if(!target)return;
  const c=getCustomer(selectedCustomer);
  if($('cartCust'))$('cartCust').textContent=c?c.name:'ยังไม่เลือกลูกค้า';
@@ -1874,7 +2094,7 @@ function renderFrequentProducts(){
 }
 // ค้นหาสินค้า: ตารางราคา + สินค้าที่ POS จำไว้ · ทุกคำที่พิมพ์ต้องเจอ
 function searchProducts(q){const toks=String(q||'').normalize('NFKC').toLocaleLowerCase('th').split(/\s+/).filter(Boolean).map(t=>t.replace(/[‐‑‒–—−]/g,'-'));if(!toks.length)return [];const seen=new Set(),out=[];const push=(name,full,price)=>{const k=skuKey(name);if(seen.has(k))return;const hay=(name+' '+(full||'')).normalize('NFKC').toLocaleLowerCase('th').replace(/[‐‑‒–—−]/g,'-');if(toks.every(t=>hay.includes(t))){seen.add(k);out.push({name,full,price})}};priceCatalog().forEach(p=>push(p.code,p.name!==p.code?p.name:'',p.price));db.products.forEach(p=>push(p.name,'',null));return out.sort((a,b)=>{const q0=toks[0];return (b.name.toLocaleLowerCase('th').startsWith(q0)?1:0)-(a.name.toLocaleLowerCase('th').startsWith(q0)?1:0)||a.name.length-b.name.length}).slice(0,12)}
-function renderSearch(){const q=$('prodSearch').value,res=searchProducts(q),el=$('prodSearchResults');window._searchNames=res.map(r=>r.name);if(!q.trim()){el.innerHTML='';return}el.innerHTML=res.length?`<div class="picksec" style="margin-top:4px"><b>ผลการค้นหา</b><span>Enter = เพิ่มตัวแรก</span></div><div class="tilegrid">${res.map((r,i)=>tileHtml(r.name,null,r.full||'','addSearchIdx('+i+')')).join('')}</div>`:`<div class="pickempty" style="margin-top:0">ไม่พบ “${esc(q)}” ในตารางราคา — <button type="button" class="btn secondary sm" onclick="addByName($('prodSearch').value.trim())">เพิ่ม “${esc(q.trim())}” เป็นสินค้าใหม่</button></div>`;syncTiles()}
+function renderOriginalSearch(){const q=$('prodSearch').value,res=searchProducts(q),el=$('prodSearchResults');window._searchNames=res.map(r=>r.name);if(!q.trim()){el.innerHTML='';return}el.innerHTML=res.length?`<div class="picksec" style="margin-top:4px"><b>ผลการค้นหา</b><span>Enter = เพิ่มตัวแรก</span></div><div class="tilegrid">${res.map((r,i)=>tileHtml(r.name,null,r.full||'','addSearchIdx('+i+')')).join('')}</div>`:`<div class="pickempty" style="margin-top:0">ไม่พบ “${esc(q)}” ในตารางราคา — <button type="button" class="btn secondary sm" onclick="addByName($('prodSearch').value.trim())">เพิ่ม “${esc(q.trim())}” เป็นสินค้าใหม่</button></div>`;syncTiles()}
 function addByName(name){if(!name)return;addFrequentByName(name)}window.addByName=addByName;
 function addSearchIdx(i){addFrequentByName((window._searchNames||[])[i])}window.addSearchIdx=addSearchIdx;
 // ทำเครื่องหมาย tile ที่อยู่ในใบออเดอร์แล้ว
@@ -1922,7 +2142,7 @@ function addFrequentByName(name){
 function addFrequentProduct(pid){const p=getProduct(pid);if(p)addFrequentByName(p.name)}
 function addFrequentIdx(i){addFrequentByName((window._favNames||[])[i])}window.addFrequentIdx=addFrequentIdx;
 window.addFrequentProduct=addFrequentProduct;
-function resetPos(){editOrder=null;selectedCustomer=null;pendingCustomer=null;if($('prodSearch')){$('prodSearch').value='';renderSearch()}productInputs=[{name:'',qty:''}];$('posCustomer').value='';$('orderTransport').value='';$('orderNote').value='';$('orderDate').value=today();$('editingNotice').textContent='';renderCustomerCard();renderPosLines()}
+function resetPos(){pickMode='fav';pickLimit=36;editOrder=null;selectedCustomer=null;pendingCustomer=null;if($('prodSearch')){$('prodSearch').value='';renderSearch()}productInputs=[{name:'',qty:''}];$('posCustomer').value='';$('orderTransport').value='';$('orderNote').value='';$('orderDate').value=today();$('editingNotice').textContent='';renderCustomerCard();renderPosLines()}
 $('resetOrder').onclick=resetPos;
 function savePos(confirmed){
  let cid=selectedCustomer;if(!getCustomer(cid))return alert('กรุณาเลือกลูกค้าที่มีในฐานข้อมูล หรือกดสร้างลูกค้าใหม่ก่อน');
@@ -2295,8 +2515,8 @@ window.addEventListener('focus',refreshInvoiceLink);
 // V7.1: ลิงก์จากระบบใบส่งของ  DAMRONG_POS_V7.html#box=YYYY-MM-DD|customerId
 function openFromHash(){const m=decodeURIComponent(location.hash||'').match(/^#box=(\d{4}-\d{2}-\d{2})\|(.+)$/);if(m&&getCustomer(m[2]))gotoBox(m[1],m[2])}
 window.addEventListener('hashchange',openFromHash);
-$('prodSearch').addEventListener('input',renderSearch);
-$('prodSearch').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const nm=(window._searchNames||[])[0]||$('prodSearch').value.trim();if(nm){addFrequentByName(nm);$('prodSearch').select()}}else if(e.key==='Escape'){$('prodSearch').value='';renderSearch()}});
+$('prodSearch').addEventListener('input',()=>{pickLimit=36;renderSearch()});
+$('prodSearch').addEventListener('keydown',e=>{if(e.isComposing)return;if(e.key==='Enter'){e.preventDefault();if(!$('prodSearch').value.trim()||(pickMode==='cat'&&!window._searchNames?.length))return;const nm=(window._searchNames||[])[0]||$('prodSearch').value.trim();if(nm){addFrequentByName(nm);$('prodSearch').select()}}else if(e.key==='Escape'){pickMode='fav';$('prodSearch').value='';renderSearch()}});
 // V8: ข้อมูล POS ถูกเปลี่ยนจากเครื่องอื่น (ระบบกลาง) หรือแท็บใบส่งของ → โหลด db ใหม่ก่อน กันเขียนทับของใหม่
 function reloadDbFromStorage(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&Array.isArray(d.orders)&&Array.isArray(d.products)&&Array.isArray(d.customers)){db=d;if(!Array.isArray(db.suppliers))db.suppliers=[];if(!Array.isArray(db.purchases))db.purchases=[];db.overrides||={};if(!Array.isArray(db.boxLabels))db.boxLabels=[];return true}}catch{}return false}
 function onRemoteData(keys){if(keys.includes(KEY))reloadDbFromStorage();loadInvoice();if(window.DSYNC&&DSYNC.whenIdle)DSYNC.whenIdle(refreshInvoiceLink);else refreshInvoiceLink()}
