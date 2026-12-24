@@ -153,6 +153,53 @@ td .pe+.small{margin-top:3px;line-height:1.35}
 }
 @media print{.top,.tabs,.bar,.btn,.cats,.dsx-badge,#dk-toggle{display:none!important}.panel{box-shadow:none}}
 </style>
+<style>
+#priceLayout{display:flex;gap:4px;background:#102443;padding:4px;border-radius:12px}
+#priceLayout button{cursor:pointer;border:none;color:#d9e8ff;background:transparent;font:inherit;padding:8px 14px;border-radius:9px;min-height:40px}
+#priceLayout [aria-pressed=true]{background:white;color:#1a3a8f;font-weight:700}
+body.priceBlue{background:#f5f7fb;font-variant-numeric:tabular-nums}
+.priceBlue main{max-width:1240px;padding:20px}
+.priceBlue .top{background:linear-gradient(112deg,#14243e,#1d3f86)}
+.priceBlue .tab{font-size:15px;font-weight:700;min-height:46px}
+.priceBlue .bar,.priceBlue .panel,.priceBlue .kpi{background:white;border:1px solid #dfe7f1;border-radius:16px;box-shadow:0 4px 16px #14243e08}
+.priceBlue .bar{padding:14px}
+.priceBlue .bar button,.priceBlue .cats .cat{min-height:42px;font-size:15px;font-weight:600}
+.priceBlue .seg button.on,.priceBlue #tCopy{background:#2367c6;color:white;border-color:#2367c6}
+.priceBlue .cats .cat.on{background:#e2edff;color:#1a3a8f;border-color:#92b6f0}
+.priceBlue .kv,.priceBlue .pt .price{color:#1a3a8f;font-weight:800}
+.priceBlue .pt .price{font-size:19px}
+.priceBlue .chead{background:#eef4ff;padding:12px 16px}
+.priceBlue .ci{font-size:24px}
+.priceBlue .pt th{background:#f7f9ff;color:#495f80;font-size:14px}
+.priceBlue .pt td{vertical-align:middle;padding:13px 10px}
+.priceBlue .pt tr.open>td{background:#eef5ff}
+.priceBlue .pe{font-size:16px;min-height:42px;border-radius:10px}
+.priceBlue :focus-visible,#priceLayout button:focus-visible{outline:3px solid #6398f0;outline-offset:1px}
+@media(max-width:760px){
+.priceBlue main{padding:10px}
+.priceBlue .bar{padding:10px;gap:6px}
+.priceBlue #tView{display:flex;flex:1 1 100%}
+.priceBlue #tView button{flex:1;padding:6px 2px;font-size:14px}
+.priceBlue #tCopy{width:100%}
+.priceBlue .kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.priceBlue .kpi{min-width:0;padding:10px;overflow-wrap:anywhere}
+.priceBlue #tBody .pt>thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.priceBlue #tBody .pt,.priceBlue #tBody .pt>tbody{display:block;width:100%;min-width:0}
+.priceBlue #tBody .pt>tbody>tr.main{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:14px;border-bottom:1px solid #dfe7f1}
+.priceBlue #tBody .pt>tbody>tr.main>td{width:auto;white-space:normal;overflow-wrap:anywhere;text-align:left;padding:0;border:0}
+.priceBlue #tBody .pt tr.main>td:first-child{grid-column:1/-1;font-size:17px}
+.priceBlue #tBody .pt tr.main>td:nth-child(3){grid-area:2/1}
+.priceBlue #tBody .pt tr.main>td:nth-child(4){grid-area:2/2}
+.priceBlue #tBody .pt tr.main>td:nth-child(2)::before{content:"กก. รวม  "}
+.priceBlue #tBody .pt tr.main>td:nth-child(3)::before{content:"ราคาขายวันนี้";display:block}
+.priceBlue #tBody .pt tr.main>td:nth-child(4)::before{content:"ต้นทุน";display:block}
+.priceBlue #tBody .pt tr.main>td:nth-child(5)::before{content:"ลูกค้า  "}
+.priceBlue #tBody .pt tr.main>td::before{color:#526985;font-size:13px}
+.priceBlue #tBody .pt>tbody>tr.det,.priceBlue #tBody .pt>tbody>tr.det>td{display:block;overflow-x:auto}
+.priceBlue #tBody .sub .hm{display:table-cell}
+}
+@media print{#priceLayout{display:none}}
+</style>
 <script>/* DSTORE v1 · 7 ธ.ค. 2026 — บีบอัดข้อมูลก้อนใหญ่ใน localStorage (iPhone/iPad เก็บได้ ~5 MB)
    คีย์ dp_hist_v1 / dp_pay_v1 / damrong_pos_local_v1 เก็บแบบบีบอัด (LZ-String, MIT © pieroxy) — แอปอ่าน/เขียนผ่าน getItem/setItem เหมือนเดิม
    ต้องอยู่ก่อนสคริปต์อื่นทั้งหมด (ระบบซิงค์จับ getItem/setItem ตัวนี้) */
@@ -1145,6 +1192,27 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 <body>
 <div class="top">
   <div class="brand"><span class="logo">🏷️</span><div><h1>ราคาสินค้า</h1><div class="sub">ราคาขายวันนี้ (แก้ได้) · ประวัติราคาของลูกค้าแต่ละคน</div></div></div>
+<div id="priceLayout" role="group" aria-label="รูปแบบหน้าราคา">
+<button type="button" aria-pressed="true">แบบเดิม</button>
+<button type="button" aria-pressed="false">แบบใหม่</button>
+</div>
+<script>
+(function(){
+  var key='damrong.ui.price.layout.v1', buttons=document.querySelectorAll('#priceLayout button');
+  function apply(blue){
+    document.body.classList.toggle('priceBlue',blue);
+    buttons[0].setAttribute('aria-pressed',String(!blue));
+    buttons[1].setAttribute('aria-pressed',String(blue));
+  }
+  try{apply(localStorage.getItem(key)==='blue');}catch(e){apply(false);}
+  buttons.forEach(function(button,i){
+    button.onclick=function(){
+      apply(i===1);
+      try{localStorage.setItem(key,i?'blue':'classic');}catch(e){}
+    };
+  });
+})();
+</script>
   <nav class="links" id="links"></nav>
 </div>
 <div class="tabs" role="tablist">
@@ -1224,6 +1292,13 @@ var DEF_CATS = [
   { name: 'กุ้ง', icon: '🦐', base: 'กุ้ง', subs: ['กุ้งขาว', 'กุ้งก้ามกราม', 'กุ้งไข่'] },
   { name: 'ปู', icon: '🦀', base: 'ปู', subs: ['ปูม้า'] },
   { name: 'อื่นๆ', icon: '📦', base: 'อื่นๆ', subs: [] }];
+function priceCategoryIcon(c) {
+  if (c.icon && c.icon !== '📦') return c.icon;
+  var name = c.name || '';
+  var rules = [[/หมึก/,'🦑'],[/กุ้ง/,'🦐'],[/ปู/,'🦀'],[/หอย/,'🐚'],[/ไข่ปลา/,'🥚'],[/ปลา/,'🐟'],[/แมงกะพรุน/,'🪼'],[/แช่แข็ง|น้ำแข็ง/,'🧊'],[/แปรรูป|ลูกชิ้น/,'🍢'],[/สาหร่าย/,'🌿'],[/ค่าส่ง|ขนส่ง/,'🚚'],[/ทะเล/,'🌊']];
+  var hit = rules.find(function(pair){return pair[0].test(name);});
+  return hit ? hit[1] : '📦';
+}
 var CATS = DEF_CATS.map(function (c) { return c.name; }), CAT_ICON = {};
 DEF_CATS.forEach(function (c) { CAT_ICON[c.name] = c.icon; });
 function getCats() {
@@ -1285,7 +1360,7 @@ function load() {
   var pos = rd(K_POS, {}) || {};
   var arr = function (x) { return Array.isArray(x) ? x : []; };
   D = { map: getMap(), cats: getCats(), master: !!(window.PRODKIT && PRODKIT.master()) };
-  CATS = D.cats.map(function (c) { return c.name; }); CAT_ICON = {}; D.cats.forEach(function (c) { CAT_ICON[c.name] = c.icon; });
+  CATS = D.cats.map(function (c) { return c.name; }); CAT_ICON = {}; D.cats.forEach(function (c) { CAT_ICON[c.name] = priceCategoryIcon(c); });
   D.recs = getRecs(); D.precByKey = new Map(); D.precByName = new Map();
   D.recs.forEach(function (r) { D.precByKey.set(r.key, r); });
   D.recs.forEach(function (r) { var k = skuKey(r.name); if (k && k !== r.key && !D.precByName.has(k)) D.precByName.set(k, r); });
