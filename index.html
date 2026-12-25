@@ -77,7 +77,7 @@ body{min-height:100vh;background:radial-gradient(1200px 600px at 10% -10%,#2a5bb
 .who b{font-weight:700}
 .who .sp{flex:1}
 .who button,.who a{background:rgba(255,255,255,.16);border:0;color:#fff;border-radius:10px;padding:7px 12px;font:600 14px inherit;font-family:inherit;cursor:pointer;text-decoration:none}
-.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}@media(max-width:900px) and (min-width:701px){.tiles{grid-template-columns:repeat(2,1fr)}}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:14px}
 @media(max-width:700px){.tiles{grid-template-columns:1fr}}
 .tile{display:flex;flex-direction:column;gap:6px;background:#fff;border-radius:20px;padding:20px;text-decoration:none;color:inherit;box-shadow:0 12px 30px rgba(0,0,0,.18);transition:transform .12s;min-height:170px;position:relative}
 .tile:active{transform:scale(.98)}
@@ -86,7 +86,7 @@ body{min-height:100vh;background:radial-gradient(1200px 600px at 10% -10%,#2a5bb
 .tile .t{font-size:22px;font-weight:800;margin-top:6px}
 .tile .d{font-size:14px;color:#5b6b82;line-height:1.45}
 .tile .k{margin-top:auto;font-size:13px;font-weight:700;color:#2367c6}
-.tile.pos{border-top:6px solid #0f8a3c}.tile.bill{border-top:6px solid #2367c6}.tile.rep{border-top:6px solid #c47a00}.tile.price{border-top:6px solid #d0436b}
+.tile.pos{border-top:6px solid #0f8a3c}.tile.bill{border-top:6px solid #2367c6}.tile.rep{border-top:6px solid #c47a00}.tile.price{border-top:6px solid #d0436b}.tile.slip{border-top:6px solid #6d4bc3}
 @media(max-width:700px){.tile{min-height:0;flex-direction:row;align-items:center;gap:14px;padding:16px}.tile .ic{font-size:32px}.tile .t{margin:0;font-size:19px}.tile .k{display:none}.tile .tx{flex:1}}
 .box{background:#fff;border-radius:22px;padding:24px 22px;max-width:400px;margin:0 auto;box-shadow:0 20px 50px rgba(0,0,0,.3)}
 .box h2{margin:0 0 4px;font-size:21px}
@@ -239,6 +239,7 @@ body{min-height:100vh;background:radial-gradient(1200px 600px at 10% -10%,#2a5bb
       <a class="tile bill" id="t-bill"><div class="ic">📋</div><div class="tx"><div class="t">บิล</div><div class="d">ใบส่งของ · ประวัติบิล · รับเงิน · ลูกค้า</div></div><div class="k">เปิดระบบบิล ›</div></a>
       <a class="tile rep" id="t-rep"><div class="ic">📊</div><div class="tx"><div class="t">รายงาน</div><div class="d" id="rep-d">ยอดขาย · ลูกหนี้ · ลูกค้าที่ควรโทร · สินค้าขึ้น/ลง</div></div><div class="k">เปิดรายงาน ›</div></a>
       <a class="tile price" id="t-price"><div class="ic">🏷️</div><div class="tx"><div class="t">ราคาสินค้า</div><div class="d">ราคาขายวันนี้ (แก้ได้) · ประวัติราคาลูกค้าแต่ละคน</div></div><div class="k">เปิดหน้าราคา ›</div></a>
+      <a class="tile slip" id="t-slip" href="slip.html"><div class="ic">🔎</div><div class="tx"><div class="t">ค้นยอดโอน</div><div class="d">หาบิลจากยอดเงิน · คัดลอกรูปบิลส่งบัญชี</div></div><div class="k">เปิดค้นยอดโอน ›</div></a>
     </div>
   </div>
   <div class="foot">หลังบ้านดำรงค์ · POS + บิล + รายงาน + ราคาสินค้า</div>
@@ -272,7 +273,7 @@ function todayISO() { var d = new Date(); return d.getFullYear() + '-' + ('0' + 
 function show(id) { ['loading', 'login', 'menu'].forEach(function (x) { $(x).classList.toggle('hidden', x !== id); }); }
 function menu(mode, email, viewer) {
   viewer = !!viewer;
-  $('t-pos').classList.toggle('hidden', viewer); $('t-bill').classList.toggle('hidden', viewer); $('t-price').classList.toggle('hidden', viewer);
+  $('t-pos').classList.toggle('hidden', viewer); $('t-bill').classList.toggle('hidden', viewer); $('t-price').classList.toggle('hidden', viewer); $('t-slip').classList.toggle('hidden', viewer);
   $('vnote').classList.toggle('hidden', !viewer);
   var w = mode === 'cloud'
     ? '👤 <b>' + esc(email) + '</b>' + (viewer ? ' · ผู้บริหาร' : '') + ' · ☁️ ซิงค์<span class="sp"></span><button id="out" type="button">ออกจากระบบ</button>'
