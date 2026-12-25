@@ -30,7 +30,6 @@ h2{font-size:15px;color:#1a3a8f;margin:16px 0 8px}
 .tag{display:inline-block;font-size:13px;font-weight:700;border-radius:20px;padding:2px 10px;margin-top:4px}
 .ok{background:#E1F5EE;color:#0a6850}.no{background:#FDECEC;color:#b02a1e}.part{background:#fff3d6;color:#8a5a00}
 #unpaid{display:none;max-width:515px;margin:0 auto 10px;background:#c0392b;color:#fff;font-weight:700;border-radius:10px;padding:10px 14px;text-align:center}
-.r-paid{text-align:center;margin:-4px 0 8px;font-size:14px;font-weight:800;color:#0F6E56}
 .home{color:#fff;text-decoration:none;font-size:14px;border:1px solid #5a6c99;border-radius:8px;padding:6px 12px}
 .empty{text-align:center;color:#5b6890;padding:20px}
 #login{max-width:360px;margin:40px auto;display:none}
@@ -63,6 +62,26 @@ h2{font-size:15px;color:#1a3a8f;margin:16px 0 8px}
 .r-tamt{font-size:20px;font-weight:800;color:#1a3a8f}
 .r-thank{text-align:center;font-size:12px;color:#8a8a8a;margin-top:18px;padding-top:14px;border-top:1px solid #eee}
 .r-no{font-size:10px;color:#999;text-align:right;margin-top:6px}
+/* ใบบิล */
+.bill .r-meta{align-items:flex-start;margin-bottom:11px}
+.r-cust{display:flex;gap:4px;align-items:baseline}
+.line{display:inline-block;border-bottom:1px solid #333;line-height:1.2}
+.name-line{min-width:200px}
+.r-phone{font-size:12px;color:#555;margin-top:6px}
+.bill .rtbl th{height:32px}
+.bill .rtbl td{height:47.5px;font-size:13px}
+.bill .rtbl td:nth-child(1){padding-left:13px;vertical-align:middle}
+.bill .rtbl td:nth-child(2),.bill .rtbl td:nth-child(3){text-align:right;white-space:nowrap}
+.bill .rtbl td:nth-child(3){padding-right:17px}
+.unit{display:inline-block;font-size:11px;color:#6b7a9e;margin-left:10px}
+.bill .rtbl td.r{padding-right:16px}
+.bill .rtbl td.r.has{color:#0F6E56}
+.bill .r-trans{font-size:11px;padding:5px 10px;margin-top:6px}
+.bill .r-ship{align-items:center;gap:8px;min-height:39px}
+.r-shipl{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.r-box{display:inline-block;min-width:45px;text-align:center;background:#fff;border:1px solid #E8A0A0;border-radius:5px;padding:0 6px;font-size:12px;line-height:18px}
+.r-shipamt{font-size:15px;font-weight:800;color:#C0392B;white-space:nowrap}
+.bill .r-total{border-top:2px solid #1a3a8f;padding:12px 8px 0}
 @media print{
   header,main,#login,#bar,#unpaid{display:none!important}
   body{background:#fff}
@@ -251,19 +270,38 @@ function search(){
   res.innerHTML=h;
 }
 
+/* หน้าตาให้ตรงกับใบที่คัดลอกจาก bill.html · เรตค่าส่งต้องตรงกับ SHIP_RATES ใน bill.html */
+var SHIP_RATES={'ตุ้ย':{'เล็ก':100,'ใหญ่':180},'ขุนพล':{'เล็ก':100,'ใหญ่':150},'ลุงสม':{'ใหญ่':100},'เสือร้าย':{'ใหญ่':150}};
+function box(v){return '<span class="r-box">'+esc(v)+'</span>'}
+function shipRow(b){
+  var label='🚚 ค่าส่ง',body='',total=Number(b.shipTotal)||0;
+  if(b.shipPerBox>0){var n=b.boxCount||1;body=box(n)+'<span>กล่อง x '+money(b.shipPerBox)+'</span>';total=n*b.shipPerBox}
+  else{
+    if(!(total>0))return '';
+    var carrier=Object.keys(SHIP_RATES).filter(function(k){return String(b.trans||'').indexOf(k)>=0})[0];
+    if(carrier){
+      label+=' ('+esc(carrier)+')';
+      var c={'เล็ก':0,'ใหญ่':0},sum=0,parts=[];
+      (b.items||[]).forEach(function(it){var s=it.name||'';if(s.indexOf('กล่อง')<0)return;
+        var k=(s.indexOf('เล็ก')>=0||s.indexOf(' ล')>=0||/กล่อง\s*ล/.test(s))?'เล็ก':'ใหญ่';c[k]+=Number(it.qty)||0});
+      ['เล็ก','ใหญ่'].forEach(function(k){var r=SHIP_RATES[carrier][k];if(c[k]>0&&r){sum+=c[k]*r;parts.push(box(c[k])+'<span>กล่อง'+k+' x ฿</span>'+box(r))}});
+      if(sum===total)body=parts.join('<span>+</span>'); /* ถ้าเคยแก้เรต/จำนวน จะโชว์แค่ยอดค่าส่งที่บันทึกไว้ */
+    }
+  }
+  return '<div class="r-ship"><div class="r-shipl"><span>'+label+'</span>'+body+'</div><span class="r-shipamt">+'+money(total)+'</span></div>';
+}
 function billSheet(x){
-  var b=x.bill;
-  var items=b.items||[],rows='';
+  var b=x.bill,items=b.items||[],rows='';
   for(var i=0;i<Math.max(9,items.length);i++){
-    var it=items[i];
-    rows+=it?'<tr><td>'+esc(it.name)+'</td><td class="c">'+esc(it.qty)+' โล</td><td class="c">'+(it.price?esc(it.price)+' /กก':'')+'</td><td class="r">'+money(it.total)+'</td></tr>':'<tr><td></td><td></td><td></td><td></td></tr>';
+    var it=items[i]||{};
+    rows+='<tr><td>'+esc(it.name)+'</td><td><span class="num">'+esc(it.qty)+'</span><span class="unit">โล</span></td><td><span class="num">'+(it.price>0?esc(it.price):'')+'</span><span class="unit">/กก</span></td><td class="r'+(it.total>0?' has':'')+'">'+money(it.total)+'</td></tr>';
   }
   var disc=Number(b.billDisc)||Number(b.discAmt)||0;
-  return '<div class="sheet"><div class="r-top"><div><div class="r-co">บริษัทดำรงค์ ซีฟู้ดจำกัด</div><div class="r-addr">ล็อค D5D15<br>1/51หมู่ 1 ถ.พระราม2 ต.ท่าจีน<br>อ.เมืองสมุทรสาคร สมุทรสาคร 74000<br>โทร: 092-2627486</div></div><div class="r-logo"><img src="'+LOGO+'" alt=""></div></div>'+
-  '<div class="r-title">ใบส่งของ/ใบแจ้งหนี้</div>'+(x.rem<=0?'<div class="r-paid">✓ ชำระเงินแล้ว'+(x.paidOn?' วันที่ '+dstr({date:x.paidOn}):'')+'</div>':'')+'<div class="r-meta"><div><span class="lbl">ลูกค้า </span><span class="val">'+esc((b.cust||'')+(b.prov?' '+b.prov:''))+'</span>'+(b.phone?'<div class="sub">📞 '+esc(b.phone)+'</div>':'')+'</div><div style="white-space:nowrap"><span class="lbl">วันที่ </span><span class="val">'+dstr(b)+'</span></div></div>'+
-  '<table class="rtbl"><thead><tr><th style="width:38%;text-align:left">รายการสินค้า</th><th style="width:16%">จำนวน</th><th style="width:26%">ราคาต่อหน่วย</th><th style="width:20%">ราคารวม</th></tr></thead><tbody>'+rows+'</tbody></table>'+
+  return '<div class="sheet bill"><div class="r-top"><div><div class="r-co">บริษัทดำรงค์ ซีฟู้ดจำกัด</div><div class="r-addr">ล็อค D5D15<br>1/51หมู่ 1 ถ.พระราม2 ต.ท่าจีน<br>อ.เมืองสมุทรสาคร สมุทรสาคร 74000<br>โทร: 092-2627486</div></div><div class="r-logo"><img src="'+LOGO+'" alt=""></div></div>'+
+  '<div class="r-title">ใบส่งของ/ใบแจ้งหนี้</div><div class="r-meta"><div class="r-cust"><span class="lbl">ลูกค้า</span><div><div class="val line name-line">'+esc((b.cust||'')+(b.prov?' '+b.prov:''))+'</div>'+(b.phone?'<div class="r-phone">📞 '+esc(b.phone)+'</div>':'')+'</div></div><div style="white-space:nowrap"><span class="lbl">วันที่ </span><span class="val line">'+dstr(b)+'</span></div></div>'+
+  '<table class="rtbl"><thead><tr><th style="width:36.6%;text-align:left">รายการสินค้า</th><th style="width:17.7%">จำนวน</th><th style="width:25.6%">ราคาต่อหน่วย</th><th style="width:20.1%">ราคารวม</th></tr></thead><tbody>'+rows+'</tbody></table>'+
   (b.trans?'<div class="r-trans">🚚 ขนส่ง: '+esc(b.trans)+'</div>':'')+
-  (b.shipTotal>0?'<div class="r-ship"><span>🚚 ค่าส่ง'+(b.boxCount?' ('+esc(b.boxCount)+' กล่อง)':'')+'</span><span>+'+money(b.shipTotal)+'</span></div>':'')+
+  shipRow(b)+
   (disc>0?'<div class="r-disc"><span>ส่วนลด</span><span>-'+money(disc)+'</span></div>':'')+
   '<div class="r-total"><div class="r-note">'+esc(b.note||'')+'</div><span class="r-tlbl">ยอดรวม</span><span class="r-tamt">'+money(b.grand)+'</span></div>'+
   '<div class="r-thank">ขอบคุณที่อุดหนุน ขอให้ขายดี และมีความสุขนะคะ</div><div class="r-no">'+esc(b.no)+(b.box?' . กล่อง '+esc(b.box):'')+'</div></div>';
