@@ -1290,9 +1290,9 @@ main:has(#page-pos.active)>.topbar .sub{color:#dae8ff}
         <div id="customerCard" class="customer-detail" style="display:none"></div>
         <div id="customerMissing" class="hint">พิมพ์ชื่อลูกค้า — มีทั้งลูกค้าใน POS และลูกค้าจากประวัติบิล หรือกด “+ ลูกค้าใหม่”</div>
         <div class="divider"></div>
-        <div class="field"><label class="label" for="orderDate">วันที่ส่ง / วันที่รวมยอด *</label><input type="date" id="orderDate"></div>
-        <div class="field"><label class="label" for="orderTransport">ขนส่งออเดอร์นี้</label><input id="orderTransport" placeholder="ค่าเริ่มต้นจากลูกค้า แก้เฉพาะออเดอร์นี้ได้"></div>
-        <div class="field" style="margin-bottom:0"><label class="label" for="orderNote">หมายเหตุ</label><textarea id="orderNote" rows="2" placeholder="คำขอของลูกค้า / รายละเอียดอื่น ๆ"></textarea></div>
+        <div class="field" style="margin-bottom:0"><label class="label" for="orderDate">วันที่ส่ง / วันที่รวมยอด *</label><input type="date" id="orderDate"></div>
+        <input type="hidden" id="orderTransport">
+        <input type="hidden" id="orderNote">
       </div>
     </div>
     <div class="pos-pick">
