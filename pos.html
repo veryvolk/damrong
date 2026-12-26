@@ -1964,6 +1964,117 @@ function addFrequentIdx(i){addFrequentByName((window._favNames||[])[i])}window.a
 window.addFrequentProduct=addFrequentProduct;
 function resetPos(){editOrder=null;selectedCustomer=null;pendingCustomer=null;if($('prodSearch')){$('prodSearch').value='';renderSearch()}productInputs=[{name:'',qty:''}];$('posCustomer').value='';$('orderTransport').value='';$('orderNote').value='';$('orderDate').value=today();$('editingNotice').textContent='';renderCustomerCard();renderPosLines()}
 $('resetOrder').onclick=resetPos;
+// Keep one previous version per order on the device that edited it.
+const undoKey=o=>KEY+':undo:'+o.id;
+function undoState(o){
+ const {plan,bill}=orderStage(o.date,o.customerId);
+ return JSON.stringify({order:o,plan:plan||null,bill:bill||null,
+ peers:db.orders.filter(x=>x!==o&&x.date===o.date&&x.customerId===o.customerId)});
+}
+function rememberEdit(o,before){
+ try{
+ const old=JSON.parse(before);
+ if(old.order.date!==o.date||old.order.customerId!==o.customerId)return;
+ localStorage.setItem(undoKey(o),JSON.stringify({before,after:undoState(o)}));
+ }catch{alert('บันทึกออเดอร์แล้ว แต่เก็บประวัติสำหรับย้อนกลับไม่ได้')}
+}
+function undoButton(o){
+ const changed=orderStage(o.date,o.customerId).key==='changed';
+ let available=false;
+ try{available=JSON.parse(localStorage.getItem(undoKey(o)))?.after===undoState(o)}catch{}
+ const check=changed?`<button type="button" class="btn secondary sm" data-order="${esc(o.id)}" onclick="undoOrderEdit(this.dataset.order,true)">ตรวจและคืนสถานะบิล</button>`:'';
+ return check+(available?`<button type="button" class="btn secondary sm" style="color:#ac2839;background:#fff0f1;border:1px solid #f5bcc3" data-order="${esc(o.id)}" onclick="undoOrderEdit(this.dataset.order)">↶ ยกเลิกการแก้ไข</button>`:'');
+}
+function reconcileOrder(o,current){
+ const {plan,bill}=JSON.parse(current);
+ if(!plan||!bill?.posPlanConfirmedAt||bill.posPlanId!==plan.id||!bill.items?.length)
+ return alert('ไม่พบข้อมูลบิลเดิมครบถ้วน ยังไม่ได้เปลี่ยนสถานะ');
+function posIsCrabShrimp(name) {
+  name = String(name || "").trim();
+  var list = INV.prices;
+  var p = null, i;
+  for (i = 0; i < list.length; i++) if (list[i] && list[i].name === name) { p = list[i]; break; }
+  if (!p) for (i = 0; i < list.length; i++) if (list[i] && list[i].code && name.indexOf(list[i].code) >= 0) { p = list[i]; break; }
+  if (p && p.category) return p.category === "กุ้ง" || p.category === "ปู";
+  return /กุ้ง|โก๋|ก้ามกราม|ปู|กั้ง/.test(name);
+}
+function posSeafoodOnlyBox(b) {
+  var its = (b.items || []).filter(function (it) { return it.name && (Number(it.qty) || 0) > 0; });
+  return its.length > 0 && its.every(function (it) { return posIsCrabShrimp(it.name); });
+}
+
+ const sums=rows=>{
+ const map=new Map();
+ for(const r of rows){
+ const k=skuKey(r.name);
+ if(!k||!(Number(r.qty)>0))throw Error();
+ map.set(k,{name:r.name,qty:num((map.get(k)?.qty||0)+Number(r.qty))});
+ }
+ return map;
+ };
+ let packed,billed;
+ try{
+ if(!plan.boxes.length||plan.boxes.some(b=>!b.items?.length))throw Error();
+ packed=sums(plan.boxes.flatMap(b=>posSeafoodOnlyBox(b)?b.items:[...b.items,{name:'กล่อง '+(b.type==='ล'?'ล':'ญ'),qty:1}]));
+ billed=sums(bill.items);
+ }catch{return alert('ตรวจสอบข้อมูลหน้ากล่องไม่ได้')}
+ const differences=[];
+ if(Number(bill.boxCount)>0&&Number(bill.boxCount)!==plan.boxes.length)differences.push('จำนวนกล่องรวม บิล '+bill.boxCount+' / หน้ากล่อง '+plan.boxes.length);
+ for(const key of new Set([...billed.keys(),...packed.keys()])){
+ const a=billed.get(key),b=packed.get(key);
+ if(a?.qty!==b?.qty)differences.push((a||b).name+' • บิล '+kg(a?.qty||0)+' / หน้ากล่อง '+kg(b?.qty||0));
+ }
+ const title=getCustomer(o.customerId).name+' • '+o.date+' • '+bill.no;
+ if(differences.length)return alert(title+'\nยังคืนสถานะไม่ได้ กรุณาตรวจหน้ากล่อง\n'+differences.join('\n'));
+ const diff=compareBoxPlan(plan).items.filter(x=>x.diff).map(x=>x.name+' • ออเดอร์ '+kg(x.ordered)+' / กล่อง '+kg(x.packed));
+ if(!confirm([title,'สินค้าและจำนวนกล่องตรงกับบิลเดิม',
+ ...[...packed.values()].map(x=>x.name+' × '+kg(x.qty)),
+ ...(diff.length?['⚠ ออเดอร์ต่างจากหน้ากล่อง โปรดตรวจสอบก่อนยืนยัน',...diff]:[]),
+ 'ตรวจจำนวนเท่านั้น โปรดตรวจราคาและการจัดกล่องเอง',
+ 'ยืนยันคืนสถานะตามบิลเดิมโดยคงรายการสินค้าและบิลไว้?'].join('\n')))return;
+ if(current!==undoState(o))return alert('ข้อมูลเปลี่ยน กรุณาตรวจใหม่');
+ const i=db.boxLabels.findIndex(p=>p.id===plan.id);
+ if(i<0)return;
+ try{localStorage.setItem(undoKey(o)+':backup',current)}catch{return alert('สำรองข้อมูลไม่ได้')}
+ const now=new Date().toISOString();
+ db.boxLabels[i]={...plan,confirmedAt:bill.posPlanConfirmedAt,updatedAt:now,
+ reconciledAt:now,lastCustomerChanges:plan.customerChanges?.length?plan.customerChanges:plan.lastCustomerChanges,
+ customerChanges:[],customerChangedAt:'',reconfirmFrom:'',orderChangedAt:diff.length?plan.orderChangedAt:''};
+ if(!store()){db.boxLabels[i]=plan;return}
+ renderAll();toast('คืนสถานะตามบิล '+bill.no+' แล้ว');
+}
+window.undoOrderEdit=(id,check=false)=>{
+ const o=db.orders.find(x=>String(x.id)===id);
+ if(!o||editOrder)return alert('กรุณาออกจากโหมดแก้ไขก่อน');
+ const sync=window.DSYNC?.status();
+ if(sync&&(!sync.ready||sync.status.s!=='ok'||sync.pushing||sync.dirty.length))return alert('กรุณารอซิงค์ข้อมูลให้เสร็จแล้วลองใหม่');
+ loadInvoice();
+ const current=undoState(o), live=JSON.parse(current);
+ if(check)return reconcileOrder(o,current);
+ let prior;
+ try{
+ const saved=JSON.parse(localStorage.getItem(undoKey(o)));
+ if(saved?.after===current){prior=JSON.parse(saved.before)}
+
+ }catch{}
+ if(!prior)return alert('ตรวจสอบรายการเดิมไม่ได้ หรือมีการเปลี่ยนแปลงเพิ่มเติม กรุณาเทียบกับบิล '+(live.bill?.no||'')+' ก่อนแก้ไขเอง ยังไม่มีการเปลี่ยนข้อมูล');
+ const show=x=>x.items.map(i=>(getProduct(i.productId)?.name||'?')+' '+kg(i.qty)+' กก.').join(' / ')||'ไม่มีสินค้า';
+ if(!confirm(['ยกเลิกการแก้ไข • '+getCustomer(o.customerId).name+' • '+o.date,
+ 'ปัจจุบัน '+show(o),'หลังย้อน '+show(prior.order),
+ 'คืนออเดอร์และหน้ากล่องก่อนแก้ครั้งล่าสุด รวมหมายเหตุและสถานะเดิม',
+ 'คงบิลเดิม '+(live.bill?.no||'')+' และไม่ย้ายสินค้าไปวันอื่น'].join('\n\n')))return;
+ if(current!==undoState(o))return alert('ข้อมูลเปลี่ยนแล้ว กรุณาตรวจอีกครั้ง');
+ const oi=db.orders.indexOf(o),pi=(db.boxLabels||[]).findIndex(p=>p.id===live.plan?.id);
+ if(live.plan&&pi<0)return;
+ try{localStorage.setItem(undoKey(o)+':backup',current)}catch{return alert('สำรองข้อมูลไม่ได้ จึงยังไม่ย้อนรายการ')}
+ const stamp=new Date().toISOString();
+ db.orders[oi]={...prior.order,updatedAt:stamp};
+ if(live.plan)db.boxLabels[pi]={...prior.plan,updatedAt:stamp};
+ if(!store()){db.orders[oi]=o;if(live.plan)db.boxLabels[pi]=live.plan;return}
+ localStorage.removeItem(undoKey(o));
+ renderAll();toast('ย้อนการแก้ไขแล้ว');
+};
+
 function savePos(confirmed){
  let cid=selectedCustomer;if(!getCustomer(cid))return alert('กรุณาเลือกลูกค้าที่มีในฐานข้อมูล หรือกดสร้างลูกค้าใหม่ก่อน');
  const dt=$('orderDate').value;if(!/^\d{4}-\d{2}-\d{2}$/.test(dt))return alert('กรุณาเลือกวันที่ส่งสินค้า');
@@ -1978,12 +2089,12 @@ function savePos(confirmed){
  fresh.forEach(name=>db.products.push({id:id(),name,preferredSupplierId:null,preferredSource:'learned',inPriceTable:INV.priceByKey.has(skuKey(name))}));
  const combined=new Map(),prices=new Map();raw.forEach(x=>{const pid=findSku(x.name)?.id;if(!pid)return;combined.set(pid,num((combined.get(pid)||0)+Number(x.qty)));if(n(x.price)>0&&!prices.has(pid))prices.set(pid,{price:num(n(x.price)),priceSrc:x.priceSrc||'manual'})});
  const items=[...combined].map(([productId,qty])=>({productId,qty,...(prices.get(productId)||{})}));
- const found=found0;const keys=[[dt,cid]];if(found)keys.push([found.date,found.customerId]);const __before=snapTotals(keys);
+ const undoBefore=found0?undoState(found0):null;const found=found0;const keys=[[dt,cid]];if(found)keys.push([found.date,found.customerId]);const __before=snapTotals(keys);
  if(found){Object.assign(found,{customerId:cid,date:dt,items,transport:$('orderTransport').value.trim(),note:$('orderNote').value.trim(),confirmed,updatedAt:new Date().toISOString()})}
  else{db.orders.push({id:id(),customerId:cid,date:dt,items,transport:$('orderTransport').value.trim(),note:$('orderNote').value.trim(),confirmed,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()})}
  const adjusted=applyOrderDeltas(keys,__before);const reopened=revalidatePlans(keys);
  if(!store())return;
- const tch=confirmed?syncTablePrices(raw):[];
+ if(found)rememberEdit(found,undoBefore);const tch=confirmed?syncTablePrices(raw):[];
  const learned=[...fresh.values()].filter(nm=>!INV.priceByKey.has(skuKey(nm))).length;
  const extra=(learned?` · จำสินค้าใหม่ ${learned} รายการ`:'')+(adjusted?' · ปรับของในหน้ากล่องให้แล้ว → ต้องยืนยันหน้ากล่องอีกครั้ง':(reopened?' · ออเดอร์ต่างจากหน้ากล่องที่ยืนยันแล้ว (บิลยึดตามกล่อง)':''));
  toast((confirmed?'ยืนยันออเดอร์แล้ว → ขั้นต่อไป: จัดหน้ากล่อง':'บันทึกร่างแล้ว (ยังไม่รวมยอดจัดซื้อ)')+extra+tableMsg(tch));
@@ -2003,7 +2114,7 @@ function suggested(prodId,date){const o=db.overrides[date+'|'+prodId];if(o&&getS
  const recorded=db.purchases.filter(x=>x.productId===prodId&&x.date===date&&!x.voidedAt).sort((a,b)=>(a.createdAt||'').localeCompare(b.createdAt||''));
  if(recorded.length&&getSupplier(recorded[0].supplierId))return{id:recorded[0].supplierId,reason:'อ้างอิง Supplier ที่สั่งไปแล้ววันนี้ (เปลี่ยนได้)'};const p=getProduct(prodId),his=pastSuppliers(prodId),top=his[0];if(p?.preferredSource==='manual'&&p.preferredSupplierId&&getSupplier(p.preferredSupplierId))return{id:p.preferredSupplierId,reason:'กำหนด Supplier หลักเอง'};if(top&&top[1].count>=2&&top[1].count>(his[1]?.[1].count||0))return{id:top[0],reason:'แนะนำจากประวัติสั่งซื้อ '+top[1].count+' ครั้ง'};if(p?.preferredSupplierId&&getSupplier(p.preferredSupplierId))return{id:p.preferredSupplierId,reason:'ค่าเริ่มต้นในฐานข้อมูลสินค้า'};if(top)return{id:top[0],reason:'แนะนำจากประวัติสั่งซื้อ'};return{id:'',reason:'ยังไม่กำหนด Supplier'}}
 function purchaseRows(date){const d=demand(date),p=purchased(date);return [...new Set([...d.keys(),...p.keys()])].filter(pid=>getProduct(pid)).map(pid=>{let ordered=d.get(pid)||0,done=p.get(pid)||0,src=suggested(pid,date);return{pid,name:getProduct(pid).name,ordered,done,remaining:num(Math.max(0,ordered-done)),over:num(Math.max(0,done-ordered)),...src,hasRounds:!!src.id&&purchaseGroups(date).some(g=>g.supplierId===src.id&&!g.voidedAt)}}).sort((a,b)=>a.name.localeCompare(b.name,'th'))}
-function renderMetrics(){const dt=$('orderDate').value||today(),rows=purchaseRows(dt),tod=db.orders.filter(o=>o.date===dt&&o.confirmed);const cards=[['ออเดอร์ยืนยันแล้ว',tod.length],['ลูกค้าสั่งวันนี้',new Set(tod.map(o=>o.customerId)).size],['กิโลกรัมรวม',kg(rows.reduce((s,x)=>s+x.ordered,0))+' กก.'],['ยังต้องสั่ง Supplier',kg(rows.reduce((s,x)=>s+x.remaining,0))+' กก.']];$('metrics').innerHTML=cards.map(([name,value])=>`<div class="metric"><span class="small muted">${name}</span><b>${esc(value)}</b></div>`).join('');const latest=db.orders.slice().sort((a,b)=>(b.updatedAt||'').localeCompare(a.updatedAt||'')).slice(0,6);$('recentOrders').innerHTML=latest.length?latest.map(o=>`<div class="cardline"><div class="row between"><strong>${esc(getCustomer(o.customerId)?.name||'ลูกค้าที่ถูกลบ')}</strong><span class="tag ${o.confirmed?'green':'orange'}">${o.confirmed?'ยืนยันแล้ว':'ร่าง'}</span></div><div class="small muted">${esc(o.date)} · ${o.items.map(i=>esc(getProduct(i.productId)?.name||'?')+' '+kg(i.qty)).join(' / ')||'ยังไม่ใส่สินค้า'}</div><div class="row" style="margin-top:7px;gap:6px;flex-wrap:wrap;align-items:center"><button class="btn sm" onclick="addItemsToOrder('${esc(o.id)}')">➕ เพิ่มสินค้า</button><button class="btn secondary sm" onclick="editOrderById('${esc(o.id)}')">แก้ไข</button>${o.confirmed?stageTag(orderStage(o.date,o.customerId)):''}</div></div>`).join(''):'<div class="empty">ยังไม่มีออเดอร์ • เริ่มจากสร้างลูกค้าก่อน</div>';$('posDateLabel').textContent='วันที่ '+dt;$('posSummary').innerHTML=rows.filter(x=>x.remaining>0).length?rows.filter(x=>x.remaining>0).slice(0,10).map(x=>`<div class="row between" style="padding:9px 0;border-bottom:1px solid #edf1f6"><div><b class="small">${esc(x.name)}</b><div class="small muted">${esc(getSupplier(x.id)?.name||'ยังไม่เลือกแพ')}</div></div><b>${kg(x.remaining)} กก.</b></div>`).join(''):'<div class="empty">ยังไม่มียอดที่ต้องสั่งสำหรับวันนี้</div>'}
+function renderMetrics(){const dt=$('orderDate').value||today(),rows=purchaseRows(dt),tod=db.orders.filter(o=>o.date===dt&&o.confirmed);const cards=[['ออเดอร์ยืนยันแล้ว',tod.length],['ลูกค้าสั่งวันนี้',new Set(tod.map(o=>o.customerId)).size],['กิโลกรัมรวม',kg(rows.reduce((s,x)=>s+x.ordered,0))+' กก.'],['ยังต้องสั่ง Supplier',kg(rows.reduce((s,x)=>s+x.remaining,0))+' กก.']];$('metrics').innerHTML=cards.map(([name,value])=>`<div class="metric"><span class="small muted">${name}</span><b>${esc(value)}</b></div>`).join('');const latest=db.orders.slice().sort((a,b)=>(b.updatedAt||'').localeCompare(a.updatedAt||'')).slice(0,6);$('recentOrders').innerHTML=latest.length?latest.map(o=>`<div class="cardline"><div class="row between"><strong>${esc(getCustomer(o.customerId)?.name||'ลูกค้าที่ถูกลบ')}</strong><span class="tag ${o.confirmed?'green':'orange'}">${o.confirmed?'ยืนยันแล้ว':'ร่าง'}</span></div><div class="small muted">${esc(o.date)} · ${o.items.map(i=>esc(getProduct(i.productId)?.name||'?')+' '+kg(i.qty)).join(' / ')||'ยังไม่ใส่สินค้า'}</div><div class="row" style="margin-top:7px;gap:6px;flex-wrap:wrap;align-items:center"><button class="btn sm" onclick="addItemsToOrder('${esc(o.id)}')">➕ เพิ่มสินค้า</button><button class="btn secondary sm" onclick="editOrderById('${esc(o.id)}')">แก้ไข</button>${undoButton(o)}${o.confirmed?stageTag(orderStage(o.date,o.customerId)):''}</div></div>`).join(''):'<div class="empty">ยังไม่มีออเดอร์ • เริ่มจากสร้างลูกค้าก่อน</div>';$('posDateLabel').textContent='วันที่ '+dt;$('posSummary').innerHTML=rows.filter(x=>x.remaining>0).length?rows.filter(x=>x.remaining>0).slice(0,10).map(x=>`<div class="row between" style="padding:9px 0;border-bottom:1px solid #edf1f6"><div><b class="small">${esc(x.name)}</b><div class="small muted">${esc(getSupplier(x.id)?.name||'ยังไม่เลือกแพ')}</div></div><b>${kg(x.remaining)} กก.</b></div>`).join(''):'<div class="empty">ยังไม่มียอดที่ต้องสั่งสำหรับวันนี้</div>'}
 $('orderDate').addEventListener('change',()=>renderMetrics());
 function setPlanSupplier(pid,sid){const date=$('purchaseDate').value, key=date+'|'+pid;if(sid)db.overrides[key]=sid;else delete db.overrides[key];store();renderPurchase()}
 window.setPlanSupplier=setPlanSupplier;
