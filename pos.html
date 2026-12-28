@@ -1745,25 +1745,23 @@ window.POSDBG={duplicateGroups,billCustId,applyAliases,autoPack:x=>autoPackBoxes
 
 
 // ══════════ V7.12 · ลูกค้าเพิ่ม/ลดของหลังทำหน้ากล่อง → ปรับกล่องให้ + ต้องยืนยันใหม่ ══════════
-const BOX_CAP={'ญ':35,'ล':10};
-function boxGroupOf(b){const it=(b.items||[]).find(i=>n(i.qty)>0&&i.name);return it?packGroup(it.name):null}
-function boxKg(b){return num((b.items||[]).reduce((s,i)=>s+n(i.qty),0))}
 function snapTotals(keys){const m=new Map();keys.forEach(([d,c])=>{const k=d+'|'+c;if(!m.has(k))m.set(k,customerOrderTotals(d,c))});return m}
-function addToBoxes(plan,name,qty){const key=skuKey(name),g=packGroup(name);let rem=num(qty);const room=b=>num((b.type==='ล'?smallCap(g):(BOX_CAP[b.type]||35))-boxKg(b));
- const tryBox=b=>{if(rem<=0.0001)return;const r=room(b);if(r<=0.0001)return;const take=num(Math.min(r,rem));const it=(b.items||[]).find(i=>skuKey(i.name)===key);if(it)it.qty=num(n(it.qty)+take);else(b.items=b.items||[]).push({name,qty:take});rem=num(rem-take)};
- plan.boxes.filter(b=>(b.items||[]).some(i=>skuKey(i.name)===key)).forEach(tryBox);
- plan.boxes.filter(b=>{const bg=boxGroupOf(b);return bg===g||bg===null}).forEach(tryBox);
- // กล่องเล็กของกลุ่มเดียวกันรับไม่พอ → ขยายเป็นกล่องใหญ่ (ไม่เกิน 35) ก่อนเปิดกล่องใหม่
- if(rem>0.0001){const sm=plan.boxes.find(b=>b.type==='ล'&&(boxGroupOf(b)===g)&&boxKg(b)+rem<=BOX_CAP['ญ']+0.0001);if(sm){sm.type='ญ';tryBox(sm)}}
- if(rem>0.0001)plan.boxes.push(...autoPackOne([{name,qty:rem}],g))}
 function removeFromBoxes(plan,name,qty){const key=skuKey(name);let rem=num(qty);for(let i=plan.boxes.length-1;i>=0&&rem>0.0001;i--){const b=plan.boxes[i];(b.items||[]).forEach(it=>{if(rem<=0.0001||skuKey(it.name)!==key)return;const take=num(Math.min(n(it.qty),rem));it.qty=num(n(it.qty)-take);rem=num(rem-take)});b.items=(b.items||[]).filter(it=>n(it.qty)>0.0001||!it.name)}
  plan.boxes=plan.boxes.filter(b=>(b.items||[]).some(it=>n(it.qty)>0.0001));return rem}
 function applyOrderDeltas(keys,before){let touched=0;const seen=new Set();keys.forEach(([d,c])=>{const k=d+'|'+c;if(seen.has(k))return;seen.add(k);const plan=getBoxPlan(d,c);if(!plan)return;
- const was=new Map((before.get(k)||[]).map(x=>[skuKey(x.name),x])),now=new Map(customerOrderTotals(d,c).map(x=>[skuKey(x.name),x]));const notes=[];
+ const was=new Map((before.get(k)||[]).map(x=>[skuKey(x.name),x])),now=new Map(customerOrderTotals(d,c).map(x=>[skuKey(x.name),x]));const notes=[],added=[];let reduced=false;
  new Set([...was.keys(),...now.keys()]).forEach(key=>{const a=n(was.get(key)?.qty),b=n(now.get(key)?.qty),diff=num(b-a);if(Math.abs(diff)<=0.0001)return;const name=(now.get(key)||was.get(key)).name;
-  if(diff>0){addToBoxes(plan,name,diff);notes.push(a>0?`ลูกค้าเพิ่ม ${name} ${kg(a)} → ${kg(b)} กก. (+${kg(diff)})`:`ลูกค้าเพิ่มของใหม่: ${name} ${kg(diff)} กก.`)}
-  else{const left=removeFromBoxes(plan,name,-diff);notes.push((b>0?`ลูกค้าลด ${name} ${kg(a)} → ${kg(b)} กก.`:`ลูกค้ายกเลิก ${name} ${kg(a)} กก.`)+(left>0.0001?` ⚠ หาในกล่องไม่เจอ ${kg(left)} กก. — เอาออกเอง`:''))}});
- if(!notes.length)return;renumberBoxes(plan.boxes);touched++;const t=new Date().toISOString();plan.customerChanges=(plan.customerChanges||[]).concat(notes);plan.customerChangedAt=t;plan.updatedAt=t;
+  if(diff>0){added.push({name,qty:diff});notes.push(a>0?`ลูกค้าเพิ่ม ${name} ${kg(a)} → ${kg(b)} กก. (+${kg(diff)})`:`ลูกค้าเพิ่มของใหม่: ${name} ${kg(diff)} กก.`)}
+  else{reduced=true;const left=removeFromBoxes(plan,name,-diff);notes.push((b>0?`ลูกค้าลด ${name} ${kg(a)} → ${kg(b)} กก.`:`ลูกค้ายกเลิก ${name} ${kg(a)} กก.`)+(left>0.0001?` ⚠ หาในกล่องไม่เจอ ${kg(left)} กก. — เอาออกเอง`:''))}});
+ if(!notes.length)return;
+ // จัดเฉพาะยอดเพิ่มรอบนี้ แยกจากกล่องที่บันทึกไว้ แม้กล่องเดิมยังมีที่ว่าง
+ if(reduced)renumberBoxes(plan.boxes);
+ if(added.length){
+  const fresh=autoPackBoxes(added);
+  fresh.forEach(box=>{box.number=plan.boxes.length+1;plan.boxes.push(box)});
+  notes.push('แยกของเพิ่มลงกล่องใหม่ '+fresh.map(box=>box.type+box.number).join(', ')+' (ย้ายเองได้)');
+ }
+ touched++;const t=new Date().toISOString();plan.customerChanges=(plan.customerChanges||[]).concat(notes);plan.customerChangedAt=t;plan.updatedAt=t;
  if(plan.confirmedAt){plan.reconfirmFrom=plan.confirmedAt;plan.confirmedAt=''}});return touched}
 function customerChangeBanner(plan){return (plan&&(plan.customerChanges||[]).length)?`<div class="box-bill box" style="border-color:#f0b35a;background:#fff6e6">🛒 <b>ลูกค้าแก้ออเดอร์หลังทำหน้ากล่อง</b> — ระบบใส่/เอาออกจากกล่องให้แล้ว ตรวจของแล้วกด “ยืนยันความถูกต้อง” อีกครั้ง (บิลจะออกตามนี้)<div style="margin-top:6px">${plan.customerChanges.map(x=>'• '+esc(x)).join('<br>')}</div>${planBill(plan)?`<div style="margin-top:6px;color:#b42318"><b>⚠ ออกบิล ${esc(planBill(plan).no)} ไปแล้ว</b> — ยืนยันหน้ากล่องแล้ว ไปที่ระบบใบส่งของ กด “🔄 อัปเดตบิล”</div>`:''}</div>`:''}
 window.addItemsToOrder=oid=>{editOrderById(oid);const o=db.orders.find(x=>x.id===oid);const c=o&&getCustomer(o.customerId);$('editingNotice').innerHTML=`<span class="tag orange">➕ เพิ่มสินค้าในออเดอร์ ${esc(c?.name||'')} (${esc(dmyShort(o?.date||''))})</span> · เลือกสินค้าเพิ่ม แล้วกด “✓ ยืนยันออเดอร์” — หน้ากล่องและบิลจะตามให้`;setTimeout(()=>{const s=$('prodSearch');if(s){s.scrollIntoView({behavior:'smooth',block:'center'});s.focus()}},150)};
