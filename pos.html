@@ -1108,6 +1108,12 @@ body.navc main{padding-left:max(18px,env(safe-area-inset-left))}
 @media(max-width:700px){.bgrid-tick{grid-template-columns:1fr auto!important}.bgrid-tick>.field:nth-child(2),.bgrid-tick>.field:nth-child(3){grid-column:1 / -1}}
 </style>
 <style id="pos-colors">
+#todayOrdersPanel .view-title{flex-wrap:wrap;gap:8px}
+#todayPager:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:12px}
+#todayPager .btn,#todayPager select{flex:1 0 auto;width:auto;min-height:40px;padding:6px 9px;font-size:14px}
+#todayPager select{min-width:0;text-align:center;border:1px solid #bcd0ef;border-radius:9px;background:#f0f6ff;color:#163c79;font-weight:700}
+#todayPager button:disabled{opacity:.48;cursor:default;box-shadow:none}
+@media(max-width:480px){#todayPager .btn,#todayPager select{padding:5px;font-size:13px;min-height:44px}}
 main:has(#page-pos.active)>.topbar{background:linear-gradient(108deg,#0c2654,#194a9d 65%,#1664b9);border-color:#194a9d}
 main:has(#page-pos.active)>.topbar h1{color:white}
 main:has(#page-pos.active)>.topbar .sub{color:#dae8ff}
@@ -1322,7 +1328,15 @@ main:has(#page-pos.active)>.topbar .sub{color:#dae8ff}
     </div>
    </div>
    <div class="grid2">
-    <div class="panel"><div class="view-title"><h2>ออเดอร์ล่าสุด</h2><button class="btn outline sm" onclick="go('history')">ดูประวัติทั้งหมด</button></div><div id="recentOrders"></div></div>
+    <div class="panel" id="todayOrdersPanel">
+     <div class="view-title"><h2>ออเดอร์วันนี้</h2><button class="btn outline sm" onclick="go('history')">ดูประวัติทั้งหมด</button></div>
+     <div id="todayPager" role="group" aria-label="เลือกหน้าออเดอร์วันนี้" hidden>
+      <button type="button" id="todayPrev" class="btn secondary sm">‹ ก่อนหน้า</button>
+      <select id="todayPage" aria-label="เลือกหน้า"></select>
+      <button type="button" id="todayNext" class="btn sm">ถัดไป ›</button>
+     </div>
+     <div id="recentOrders" aria-live="polite"></div>
+    </div>
     <div class="panel"><div class="view-title"><h2>ยอดสินค้าที่ยังต้องสั่ง</h2><button class="btn secondary sm" onclick="go('purchase')">ดูแยก Supplier →</button></div><div class="small muted" id="posDateLabel"></div><div id="posSummary"></div></div>
    </div>
  </section>
@@ -2112,7 +2126,29 @@ function suggested(prodId,date){const o=db.overrides[date+'|'+prodId];if(o&&getS
  const recorded=db.purchases.filter(x=>x.productId===prodId&&x.date===date&&!x.voidedAt).sort((a,b)=>(a.createdAt||'').localeCompare(b.createdAt||''));
  if(recorded.length&&getSupplier(recorded[0].supplierId))return{id:recorded[0].supplierId,reason:'อ้างอิง Supplier ที่สั่งไปแล้ววันนี้ (เปลี่ยนได้)'};const p=getProduct(prodId),his=pastSuppliers(prodId),top=his[0];if(p?.preferredSource==='manual'&&p.preferredSupplierId&&getSupplier(p.preferredSupplierId))return{id:p.preferredSupplierId,reason:'กำหนด Supplier หลักเอง'};if(top&&top[1].count>=2&&top[1].count>(his[1]?.[1].count||0))return{id:top[0],reason:'แนะนำจากประวัติสั่งซื้อ '+top[1].count+' ครั้ง'};if(p?.preferredSupplierId&&getSupplier(p.preferredSupplierId))return{id:p.preferredSupplierId,reason:'ค่าเริ่มต้นในฐานข้อมูลสินค้า'};if(top)return{id:top[0],reason:'แนะนำจากประวัติสั่งซื้อ'};return{id:'',reason:'ยังไม่กำหนด Supplier'}}
 function purchaseRows(date){const d=demand(date),p=purchased(date);return [...new Set([...d.keys(),...p.keys()])].filter(pid=>getProduct(pid)).map(pid=>{let ordered=d.get(pid)||0,done=p.get(pid)||0,src=suggested(pid,date);return{pid,name:getProduct(pid).name,ordered,done,remaining:num(Math.max(0,ordered-done)),over:num(Math.max(0,done-ordered)),...src,hasRounds:!!src.id&&purchaseGroups(date).some(g=>g.supplierId===src.id&&!g.voidedAt)}}).sort((a,b)=>a.name.localeCompare(b.name,'th'))}
-function renderMetrics(){const dt=$('orderDate').value||today(),rows=purchaseRows(dt),tod=db.orders.filter(o=>o.date===dt&&o.confirmed);const cards=[['ออเดอร์ยืนยันแล้ว',tod.length],['ลูกค้าสั่งวันนี้',new Set(tod.map(o=>o.customerId)).size],['กิโลกรัมรวม',kg(rows.reduce((s,x)=>s+x.ordered,0))+' กก.'],['ยังต้องสั่ง Supplier',kg(rows.reduce((s,x)=>s+x.remaining,0))+' กก.']];$('metrics').innerHTML=cards.map(([name,value])=>`<div class="metric"><span class="small muted">${name}</span><b>${esc(value)}</b></div>`).join('');const latest=db.orders.slice().sort((a,b)=>(b.updatedAt||'').localeCompare(a.updatedAt||'')).slice(0,6);$('recentOrders').innerHTML=latest.length?latest.map(o=>`<div class="cardline"><div class="row between"><strong>${esc(getCustomer(o.customerId)?.name||'ลูกค้าที่ถูกลบ')}</strong><span class="tag ${o.confirmed?'green':'orange'}">${o.confirmed?'ยืนยันแล้ว':'ร่าง'}</span></div><div class="small muted">${esc(o.date)} · ${o.items.map(i=>esc(getProduct(i.productId)?.name||'?')+' '+kg(i.qty)).join(' / ')||'ยังไม่ใส่สินค้า'}</div><div class="row" style="margin-top:7px;gap:6px;flex-wrap:wrap;align-items:center"><button class="btn sm" onclick="addItemsToOrder('${esc(o.id)}')">➕ เพิ่มสินค้า</button><button class="btn secondary sm" onclick="editOrderById('${esc(o.id)}')">แก้ไข</button>${undoButton(o)}${o.confirmed?stageTag(orderStage(o.date,o.customerId)):''}</div></div>`).join(''):'<div class="empty">ยังไม่มีออเดอร์ • เริ่มจากสร้างลูกค้าก่อน</div>';$('posDateLabel').textContent='วันที่ '+dt;$('posSummary').innerHTML=rows.filter(x=>x.remaining>0).length?rows.filter(x=>x.remaining>0).slice(0,10).map(x=>`<div class="row between" style="padding:9px 0;border-bottom:1px solid #edf1f6"><div><b class="small">${esc(x.name)}</b><div class="small muted">${esc(getSupplier(x.id)?.name||'ยังไม่เลือกแพ')}</div></div><b>${kg(x.remaining)} กก.</b></div>`).join(''):'<div class="empty">ยังไม่มียอดที่ต้องสั่งสำหรับวันนี้</div>'}
+let todayOrderPage=1,todayOrderDay='';
+function renderTodayOrders(pageNumber=todayOrderPage){
+ const day=today(),size=6;
+ const orders=db.orders.filter(o=>o.date===day).sort((a,b)=>(b.updatedAt||'').localeCompare(a.updatedAt||''));
+ const pages=Math.max(1,Math.ceil(orders.length/size));
+ todayOrderPage=day===todayOrderDay?Math.max(1,Math.min(pages,pageNumber)):1;
+ todayOrderDay=day;
+ $('todayPager').hidden=pages===1;
+ $('todayPrev').disabled=todayOrderPage===1;
+ $('todayNext').disabled=todayOrderPage===pages;
+ const picker=$('todayPage');
+ if(picker.options.length!==pages)picker.innerHTML=Array.from({length:pages},(_,i)=>`<option value="${i+1}">หน้า ${i+1}/${pages}</option>`).join('');
+ picker.value=String(todayOrderPage);
+ const latest=orders.slice((todayOrderPage-1)*size,todayOrderPage*size);
+ $('recentOrders').innerHTML=latest.length?latest.map(o=>`<div class="cardline"><div class="row between"><strong>${esc(getCustomer(o.customerId)?.name||'ลูกค้าที่ถูกลบ')}</strong><span class="tag ${o.confirmed?'green':'orange'}">${o.confirmed?'ยืนยันแล้ว':'ร่าง'}</span></div><div class="small muted">${esc(o.date)} · ${o.items.map(i=>esc(getProduct(i.productId)?.name||'?')+' '+kg(i.qty)).join(' / ')||'ยังไม่ใส่สินค้า'}</div><div class="row" style="margin-top:7px;gap:6px;flex-wrap:wrap;align-items:center"><button class="btn sm" onclick="addItemsToOrder('${esc(o.id)}')">➕ เพิ่มสินค้า</button><button class="btn secondary sm" onclick="editOrderById('${esc(o.id)}')">แก้ไข</button>${undoButton(o)}${o.confirmed?stageTag(orderStage(o.date,o.customerId)):''}</div></div>`).join(''):'<div class="empty">วันนี้ยังไม่มีออเดอร์</div>';
+}
+$('todayPrev').onclick=()=>renderTodayOrders(todayOrderPage-1);
+$('todayNext').onclick=()=>renderTodayOrders(todayOrderPage+1);
+$('todayPage').onchange=e=>renderTodayOrders(Number(e.target.value));
+function checkOrderDay(){if(!document.hidden&&todayOrderDay&&todayOrderDay!==today())renderTodayOrders(1)}
+document.addEventListener('visibilitychange',checkOrderDay);
+setInterval(checkOrderDay,60000);
+function renderMetrics(){const dt=$('orderDate').value||today(),rows=purchaseRows(dt),tod=db.orders.filter(o=>o.date===dt&&o.confirmed);const cards=[['ออเดอร์ยืนยันแล้ว',tod.length],['ลูกค้าสั่งวันนี้',new Set(tod.map(o=>o.customerId)).size],['กิโลกรัมรวม',kg(rows.reduce((s,x)=>s+x.ordered,0))+' กก.'],['ยังต้องสั่ง Supplier',kg(rows.reduce((s,x)=>s+x.remaining,0))+' กก.']];$('metrics').innerHTML=cards.map(([name,value])=>`<div class="metric"><span class="small muted">${name}</span><b>${esc(value)}</b></div>`).join('');renderTodayOrders();$('posDateLabel').textContent='วันที่ '+dt;$('posSummary').innerHTML=rows.filter(x=>x.remaining>0).length?rows.filter(x=>x.remaining>0).slice(0,10).map(x=>`<div class="row between" style="padding:9px 0;border-bottom:1px solid #edf1f6"><div><b class="small">${esc(x.name)}</b><div class="small muted">${esc(getSupplier(x.id)?.name||'ยังไม่เลือกแพ')}</div></div><b>${kg(x.remaining)} กก.</b></div>`).join(''):'<div class="empty">ยังไม่มียอดที่ต้องสั่งสำหรับวันนี้</div>'}
 $('orderDate').addEventListener('change',()=>renderMetrics());
 function setPlanSupplier(pid,sid){const date=$('purchaseDate').value, key=date+'|'+pid;if(sid)db.overrides[key]=sid;else delete db.overrides[key];store();renderPurchase()}
 window.setPlanSupplier=setPlanSupplier;
