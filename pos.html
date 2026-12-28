@@ -1108,6 +1108,37 @@ body.navc main{padding-left:max(18px,env(safe-area-inset-left))}
 @media(max-width:700px){.bgrid-tick{grid-template-columns:1fr auto!important}.bgrid-tick>.field:nth-child(2),.bgrid-tick>.field:nth-child(3){grid-column:1 / -1}}
 </style>
 <style id="pos-colors">
+#spTabs button{min-height:44px;padding:9px 13px}
+#spReport[hidden],#spDirectory[hidden]{display:none!important}
+#spReport{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#spReport .split-head{flex-wrap:wrap;gap:8px}
+#spReport h2{margin:0}
+#spBasis,#spDate{width:auto;min-width:0;max-width:100%;min-height:44px;font:inherit;background:white;color:#123a69;border:1px solid #c6d9ef;border-radius:10px;padding:7px}
+.spDate{display:grid;grid-template-columns:44px minmax(0,180px) 44px auto;gap:6px;max-width:380px;margin:14px 0 9px}
+.spDate .btn{padding:6px;min-height:44px}
+#spBack,#spNext{font-size:24px}
+#spDate{width:100%;box-sizing:border-box}
+#spResults{margin:16px 0}
+.spHero,.spHeading,.spRow,.spLine{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.spHero{background:linear-gradient(115deg,#102e5a,#135ba3);color:white;border-radius:16px;padding:18px 20px}
+.spHero strong{display:block;font-size:clamp(25px,4vw,34px);line-height:1.4}
+.spWarn{color:#884609;background:#fff3dc;border-radius:10px;padding:9px 12px;margin:10px 0;font-size:14px}
+.spHeading{margin:20px 0 8px}
+#spResults details{border:1px solid #d8e5f4;border-radius:14px;margin-bottom:10px;overflow:hidden;background:white;color:#102f52}
+#spResults summary{cursor:pointer;padding:14px;list-style:none}
+#spResults summary::-webkit-details-marker{display:none}
+#spResults summary:hover,#spResults details[open] summary{background:#f3f8ff}
+.spRow strong{font-size:19px;color:#114f99;margin-left:auto}
+.spRow b:before{content:'›';display:inline-block;color:#1769af;margin-right:9px}
+details[open] .spRow b:before{transform:rotate(90deg)}
+.spTrack{height:6px;border-radius:6px;background:#e7effa;margin:10px 0 6px}
+.spTrack i{display:block;height:100%;border-radius:6px;background:#2584cf}
+.spLine{padding:12px 16px;border-top:1px solid #e1eaf5}
+.spLine strong{margin-left:auto}
+#spResults .spMissing{color:#9b5100;font-weight:700}
+@media(max-width:480px){#spTabs button{font-size:14px;padding:8px}#spReport{padding:12px}.spDate{grid-template-columns:38px minmax(0,1fr) 38px auto;gap:4px}#spDate{font-size:14px;padding:3px}.spDate .btn{font-size:14px}#spResults summary{padding:11px}}
+@media(prefers-color-scheme:dark){#spResults .spHero{color:white}}
+
 #todayOrdersPanel .view-title{flex-wrap:wrap;gap:8px}
 #todayPager:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:12px}
 #todayPager .btn,#todayPager select{flex:1 0 auto;width:auto;min-height:40px;padding:6px 9px;font-size:14px}
@@ -1373,7 +1404,27 @@ main:has(#page-pos.active)>.topbar .sub{color:#dae8ff}
    <div class="panel"><div class="split-head"><div><h2 style="margin-bottom:4px">ฐานข้อมูลลูกค้า</h2><div class="small muted">บันทึกเบอร์ จังหวัด ขนส่งประจำ และประวัติออเดอร์ทั้งหมด</div></div><div class="row"><input id="customerSearch" placeholder="ค้นหาชื่อลูกค้า / จังหวัด / เบอร์" style="max-width:245px"><button class="btn" onclick="openCustomerModal()">+ เพิ่มลูกค้า</button><button class="btn outline" id="mergeBtn" onclick="openMergeDialog()">🔗 รวมลูกค้าซ้ำ</button></div></div><div id="customerList"></div></div>
  </section>
  <section class="section" id="page-suppliers">
-   <div class="panel"><div class="split-head"><div><h2 style="margin-bottom:4px">ฐานข้อมูล Supplier (แพต้นทาง)</h2><div class="small muted">เก็บประวัติว่าซื้อสินค้าใดจากแพไหนบ่อย เพื่อใช้แนะนำครั้งถัดไป</div></div><button class="btn" onclick="openSupplierModal()">+ เพิ่ม Supplier</button></div><div id="supplierList"></div></div>
+   <div class="ptabs" id="spTabs" role="group" aria-label="ฐานข้อมูล Supplier">
+    <button type="button" class="on" aria-pressed="true" id="spListTab">รายชื่อ Supplier</button>
+    <button type="button" aria-pressed="false" id="spTotalTab">ยอดรวมจัดซื้อ</button>
+   </div>
+   <div class="panel" id="spDirectory"><div class="split-head"><div><h2 style="margin-bottom:4px">ฐานข้อมูล Supplier (แพต้นทาง)</h2><div class="small muted">เก็บประวัติว่าซื้อสินค้าใดจากแพไหนบ่อย เพื่อใช้แนะนำครั้งถัดไป</div></div><button class="btn" onclick="openSupplierModal()">+ เพิ่ม Supplier</button></div><div id="supplierList"></div></div>
+   <div class="panel" id="spReport" hidden>
+    <div class="split-head">
+     <h2>ยอดรวมจัดซื้อ</h2>
+     <select id="spBasis" aria-label="นับยอดตาม"><option value="date">วันที่ส่งของ (ตามออเดอร์)</option><option value="sent">วันที่กดสั่งแพ</option></select>
+    </div>
+    <div class="spDate">
+     <button type="button" class="btn secondary" id="spBack" aria-label="วันก่อนหน้า">‹</button>
+     <input id="spDate" type="date" aria-label="วันที่จัดซื้อ">
+     <button type="button" class="btn secondary" id="spNext" aria-label="วันถัดไป">›</button>
+     <button type="button" class="btn outline" id="spToday">วันนี้</button>
+    </div>
+    <div class="small muted">จำนวนที่บันทึกสั่งแพ × ต้นทุนสินค้าที่มีผลในวันที่เลือก · ไม่รวมรอบที่ยกเลิก</div>
+    <div id="spResults" aria-live="polite"></div>
+    <div class="small muted">ใช้ต้นทุนเดียวกันสำหรับสินค้าชนิดเดียวกันทุกแพ ยอดจริงอาจต่างจากใบรับสินค้า</div>
+   </div>
+
  </section>
  <section class="section" id="page-products">
    <div class="panel"><div class="split-head"><div><h2 style="margin-bottom:4px">ฐานข้อมูลสินค้า / ไซซ์</h2><div class="small muted">สินค้าใหม่ที่พิมพ์ใน POS จะเข้าฐานข้อมูลนี้โดยอัตโนมัติหลังบันทึก • แยกไซซ์เป็นคนละรายการ</div></div><button class="btn" onclick="openProductModal()">+ เพิ่มสินค้า</button></div><div id="productList"></div></div>
@@ -2307,7 +2358,72 @@ $('historyDate').onchange=renderHistory;$('historySearch').oninput=renderHistory
 function renderCustomers(){const term=$('customerSearch').value.trim().toLowerCase(),list=db.customers.filter(c=>[c.name,c.province,c.phone,c.transport,c.labelName,c.billName].some(v=>String(v||'').toLowerCase().includes(term))).slice().sort((a,b)=>a.name.localeCompare(b.name,'th'));$('customerList').innerHTML= list.length?'<div class="tablewrap"><table><thead><tr><th>ชื่อลูกค้า</th><th>จังหวัด / เบอร์</th><th>ขนส่งประจำ / จุดฝาก</th><th>ประวัติออเดอร์</th><th></th></tr></thead><tbody>'+list.map(c=>{let os=db.orders.filter(o=>o.customerId===c.id);return `<tr><td><b>${esc(c.name)}</b>${altNamesHtml(c)}<div class="small muted">${esc(c.notes||'')}</div></td><td>${esc(c.province||'—')}<div class="small muted">${esc(c.phone||'—')}</div></td><td>${esc(c.transport||'—')}<div class="small muted">${esc(c.route||'')}</div></td><td>${os.length} ออเดอร์ · ${billSummary(c.name)?.count||0} บิล<br>${(()=>{const s=billSummary(c.name);return s&&s.unpaid>0?'<span class="tag red">ค้าง '+money(s.unpaid)+'</span><br>':''})()}<span class="small muted">ล่าสุด ${esc(os.sort((a,b)=>b.date.localeCompare(a.date))[0]?.date||'—')}</span></td><td><div class="row" style="justify-content:flex-end"><button class="btn secondary sm" onclick="openCustomerModal('${esc(c.id)}')">แก้ไข</button><button class="btn outline sm" onclick="showCustomerHistory('${esc(c.id)}')">ดูประวัติ</button></div></td></tr>`}).join('')+'</tbody></table></div>':'<div class="empty">ยังไม่มีลูกค้าในฐานข้อมูล</div>'}
 $('customerSearch').oninput=renderCustomers;
 function showCustomerHistory(cid){const c=getCustomer(cid),orders=db.orders.filter(o=>o.customerId===cid).sort((a,b)=>b.date.localeCompare(a.date));$('modalTitle').textContent='ประวัติลูกค้า: '+c.name;$('modalBody').innerHTML=orders.length?orders.map(o=>`<div class="cardline"><strong>${esc(o.date)} · ${o.confirmed?'ยืนยัน':'ร่าง'}</strong><div class="small">${o.items.map(x=>`${esc(getProduct(x.productId)?.name||'?')} ${kg(x.qty)} กก.`).join(' / ')}</div></div>`).join(''):'<div class="empty">ลูกค้ารายนี้ยังไม่มีประวัติออเดอร์</div>';$('modalForm').querySelector('[type=submit]').style.display='none';$('modal').showModal();modalMode='view'}window.showCustomerHistory=showCustomerHistory;
-function renderSuppliers(){const list=db.suppliers.slice().sort((a,b)=>a.name.localeCompare(b.name,'th'));$('supplierList').innerHTML=list.length?'<div class="grid2">'+list.map(s=>{const ps=db.purchases.filter(p=>p.supplierId===s.id),names=new Map();ps.forEach(p=>{let v=names.get(p.productId)||{qty:0,count:0};v.qty+=n(p.qty);v.count++;names.set(p.productId,v)});const recent=[...names].sort((a,b)=>b[1].count-a[1].count||b[1].qty-a[1].qty).slice(0,5),defaults=db.products.filter(p=>p.preferredSupplierId===s.id);return `<div class="cardline"><div class="row between"><div><strong>${esc(s.name)}</strong><div class="small muted">โทร ${esc(s.phone||'—')} · LINE ${esc(s.line||'—')}</div></div><button class="btn secondary sm" onclick="openSupplierModal('${esc(s.id)}')">แก้ไข</button></div><div class="divider"></div><div class="small muted">สินค้าที่ซื้อบ่อย (อิงรายการสั่งซื้อที่บันทึก)</div><div class="small" style="line-height:2">${recent.length?recent.map(([pid,v])=>`<span class="tag">${esc(getProduct(pid)?.name||'?')} · ${v.count} ครั้ง / ${kg(v.qty)} กก.</span>`).join(' '):'ยังไม่มีประวัติสั่งซื้อจริง'}</div><div class="small muted" style="margin-top:12px">กำหนดเป็น Supplier หลัก ${defaults.length} สินค้า</div><div class="small" style="margin-top:5px">${esc(defaults.map(p=>p.name).join(' · ')||'—')}</div></div>`}).join('')+'</div>':'<div class="empty">ยังไม่มีข้อมูล Supplier</div>'}
+// รายงานจัดซื้อจากรอบที่บันทึกเท่านั้น ไม่เขียนกลับไปยังรายการสั่งหรือบิล
+const spBaht=satang=>'฿'+(satang/100).toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2});
+function supplierDaily(day,basis){
+ const groups=new Map(),costs=new Map(),kit=window.PRODKIT;
+ let total=0,qty=0,missing=0,missingQty=0;
+ for(const p of db.purchases){
+  const q=n(p.qty);
+  if(p.voidedAt||q<=0||(basis==='sent'?sentDay(p):p.date)!==day)continue;
+  const sid=p.supplierId;
+  if(!groups.has(sid))groups.set(sid,{sid,name:getSupplier(sid)?.name||'ไม่พบชื่อ Supplier',qty:0,sum:0,missing:0,lines:[]});
+  const g=groups.get(sid),name=getProduct(p.productId)?.name||p.productName||'';
+  if(!costs.has(name)){
+   const rec=name&&kit?kit.recOf(kit.keyOf(name)):null;
+   const hit=rec&&kit.costAt(rec,day);
+   costs.set(name,hit?{cost:Number(String(hit.cost).replace(/,/g,'')),from:hit.from}:null);
+  }
+  const price=costs.get(name);
+  const amount=price?Math.round((q*price.cost+Number.EPSILON)*100):null;
+  if(amount===null){g.missing++;missing++;missingQty+=q}
+  else{g.sum+=amount;total+=amount}
+  g.qty+=q;qty+=q;
+  g.lines.push({name:name||'ไม่พบชื่อสินค้า',round:p.roundNumber,q,price,amount});
+ }
+ const rows=[...groups.values()].sort((a,b)=>b.sum-a.sum||a.name.localeCompare(b.name,'th'));
+ return {rows,total,qty,missing,missingQty};
+}
+function renderSupplierDaily(){
+ if($('spReport').hidden||page!=='suppliers')return;
+ const day=$('spDate').value||today(),basis=$('spBasis').value,el=$('spResults');
+ $('spDate').value=day;
+ const key=day+'|'+basis;
+ const expanded=new Set(el.dataset.key===key?[...el.querySelectorAll('details[open]')].map(d=>d.dataset.sid):[]);
+ el.dataset.key=key;
+ const {rows,total,qty,missing,missingQty}=supplierDaily(day,basis);
+ if(!rows.length){el.innerHTML='<div class="empty">ไม่มีรายการสั่งซื้อที่บันทึกในวันที่เลือก</div>';return}
+ const line=x=>`<div class="spLine"><div><b>${esc(x.name)}</b><div class="small muted">${x.round?'รอบ '+esc(x.round)+' · ':''}${kg(x.q)} กก.${x.price?' × '+spBaht(Math.round(x.price.cost*100))+'/กก. · ทุนวันที่ '+esc(x.price.from):''}</div></div>
+ <strong>${x.price?spBaht(x.amount):'<span class="spMissing">ไม่มีต้นทุน</span>'}</strong></div>`;
+ el.innerHTML=`<div class="spHero"><div>ยอดจัดซื้อโดยประมาณ${missing?' · เฉพาะที่มีต้นทุน':''}<strong>${total?spBaht(total):'ยังคำนวณไม่ได้'}</strong></div>
+ <div>${rows.length} Supplier · สั่งรวม ${kg(qty)} กก.</div></div>
+ ${missing?`<div class="spWarn">ยังไม่รวม ${missing} รายการ (${kg(missingQty)} กก.) ที่ไม่มีต้นทุนถึงวันที่เลือก ดูชื่อสินค้าได้ในแต่ละแพ</div>`:''}
+ <div class="spHeading"><b>เปรียบเทียบราย Supplier</b><span class="small muted">แตะเพื่อดูสินค้าและต้นทุน</span></div>
+ ${rows.map(g=>`<details data-sid="${esc(g.sid)}" ${expanded.has(String(g.sid))?'open':''}>
+ <summary><div class="spRow"><b>${esc(g.name)}</b><strong>${g.missing===g.lines.length?'—':spBaht(g.sum)}</strong></div>
+ <div class="spTrack" aria-hidden="true"><i style="width:${total?g.sum/total*100:0}%"></i></div>
+ <div class="small muted">${kg(g.qty)} กก.${total&&g.sum?' · '+kg(g.sum/total*100)+'% ของยอดที่คำนวณได้':''}${g.missing?' · <span class="spMissing">ขาดต้นทุน '+g.missing+' รายการ</span>':''}</div></summary>
+ ${g.lines.map(line).join('')}</details>`).join('')}`;
+}
+function setSupplierReport(show){
+ $('spDirectory').hidden=show;$('spReport').hidden=!show;
+ for(const [id,on] of [['spListTab',!show],['spTotalTab',show]]){
+  $(id).classList.toggle('on',on);$(id).setAttribute('aria-pressed',String(on));
+ }
+ if(show)renderSupplierDaily();
+}
+$('spListTab').onclick=()=>setSupplierReport(false);
+$('spTotalTab').onclick=()=>setSupplierReport(true);
+$('spDate').onchange=$('spBasis').onchange=renderSupplierDaily;
+function shiftSupplierDate(step){
+ $('spDate').value=step?addDaysIso($('spDate').value||today(),step):today();
+ renderSupplierDaily();
+}
+$('spBack').onclick=()=>shiftSupplierDate(-1);
+$('spNext').onclick=()=>shiftSupplierDate(1);
+$('spToday').onclick=()=>shiftSupplierDate(0);
+window.addEventListener('storage',e=>{if(e.key===window.PRODKIT?.PR)renderSupplierDaily()});
+function renderSuppliers(){renderSupplierDaily();const list=db.suppliers.slice().sort((a,b)=>a.name.localeCompare(b.name,'th'));$('supplierList').innerHTML=list.length?'<div class="grid2">'+list.map(s=>{const ps=db.purchases.filter(p=>p.supplierId===s.id),names=new Map();ps.forEach(p=>{let v=names.get(p.productId)||{qty:0,count:0};v.qty+=n(p.qty);v.count++;names.set(p.productId,v)});const recent=[...names].sort((a,b)=>b[1].count-a[1].count||b[1].qty-a[1].qty).slice(0,5),defaults=db.products.filter(p=>p.preferredSupplierId===s.id);return `<div class="cardline"><div class="row between"><div><strong>${esc(s.name)}</strong><div class="small muted">โทร ${esc(s.phone||'—')} · LINE ${esc(s.line||'—')}</div></div><button class="btn secondary sm" onclick="openSupplierModal('${esc(s.id)}')">แก้ไข</button></div><div class="divider"></div><div class="small muted">สินค้าที่ซื้อบ่อย (อิงรายการสั่งซื้อที่บันทึก)</div><div class="small" style="line-height:2">${recent.length?recent.map(([pid,v])=>`<span class="tag">${esc(getProduct(pid)?.name||'?')} · ${v.count} ครั้ง / ${kg(v.qty)} กก.</span>`).join(' '):'ยังไม่มีประวัติสั่งซื้อจริง'}</div><div class="small muted" style="margin-top:12px">กำหนดเป็น Supplier หลัก ${defaults.length} สินค้า</div><div class="small" style="margin-top:5px">${esc(defaults.map(p=>p.name).join(' · ')||'—')}</div></div>`}).join('')+'</div>':'<div class="empty">ยังไม่มีข้อมูล Supplier</div>'}
 function renderProducts(){$('productList').innerHTML='<div class="tablewrap"><table><thead><tr><th>สินค้าและไซซ์</th><th>ราคาขาย (ใบส่งของ)</th><th>Supplier หลัก</th><th>Supplier ที่ซื้อบ่อยจากประวัติ</th><th>บันทึกสั่งแล้ว</th><th></th></tr></thead><tbody>'+db.products.slice().sort((a,b)=>a.name.localeCompare(b.name,'th')).map(p=>{const h=pastSuppliers(p.id),total=db.purchases.filter(x=>x.productId===p.id).reduce((s,x)=>s+n(x.qty),0);return `<tr><td><b>${esc(p.name)}</b></td><td>${(()=>{const r=invPrice(p.name);return r.e?money(r.e.price)+(r.fuzzy?' <span class="small muted">≈ '+esc(r.e.name||r.e.code)+'</span>':''):'<span class="tag orange">ไม่มีในตารางราคา</span>'})()}</td><td>${esc(getSupplier(p.preferredSupplierId)?.name||'ยังไม่กำหนด')}</td><td>${esc(getSupplier(h[0]?.[0])?.name||'ยังไม่มีประวัติ')}</td><td>${kg(total)} กก.</td><td><button class="btn secondary sm" onclick="openProductModal('${esc(p.id)}')">แก้ไข</button></td></tr>`}).join('')+'</tbody></table></div>'}
 
 function dmyShort(date){if(!date)return '';const [y,m,d]=String(date).split('-');return `${Number(d)}/${Number(m)}`}
