@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="th">
 <head>
+<script src="damrong-activity.js?v=2"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ค้นยอดโอน · ดำรงค์</title>
@@ -342,10 +343,10 @@ $('copy').onclick=function(){
   if(!window.html2canvas||!window.ClipboardItem){alert('เครื่องนี้คัดลอกรูปไม่ได้ ใช้ปุ่มพิมพ์ หรือแคปหน้าจอแทน');return}
   btn.textContent='⏳ กำลังสร้างรูป…';
   var blob=html2canvas($('sheets'),{scale:2,backgroundColor:'#ffffff',windowWidth:1280,logging:false,onclone:function(d){d.getElementById('sheets').style.zoom=1}}).then(function(c){return new Promise(function(ok,no){c.toBlob(function(b){b?ok(b):no(new Error('blob'))},'image/png')})});
-  navigator.clipboard.write([new ClipboardItem({'image/png':blob})]).then(function(){btn.textContent='✅ คัดลอกแล้ว'},function(){btn.textContent='📋 คัดลอกรูป';alert('คัดลอกรูปไม่สำเร็จ ลองกดอีกครั้ง')});
+  navigator.clipboard.write([new ClipboardItem({'image/png':blob})]).then(function(){window.DamActivity?.record('copy');btn.textContent='✅ คัดลอกแล้ว'},function(){btn.textContent='📋 คัดลอกรูป';alert('คัดลอกรูปไม่สำเร็จ ลองกดอีกครั้ง')});
 };
 $('amt').addEventListener('input',search);$('who').addEventListener('input',search);
-function signedIn(on){$('login').style.display=on?'none':'block';$('app').hidden=!on;$('reload').hidden=!on;if(on){load();$('amt').focus()}}
+function signedIn(on){$('login').style.display=on?'none':'block';$('app').hidden=!on;$('reload').hidden=!on;if(on){window.DamActivity?.connect(sb,'slip');load();$('amt').focus()}}
 $('login').onsubmit=async function(e){e.preventDefault();$('err').textContent='';var r=await sb.auth.signInWithPassword({email:$('em').value.trim(),password:$('pw').value});if(r.error)$('err').textContent='อีเมลหรือรหัสผ่านไม่ถูกต้อง';else signedIn(true)};
 $('reload').onclick=load;
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&loadedAt&&Date.now()-loadedAt>60000)load()});

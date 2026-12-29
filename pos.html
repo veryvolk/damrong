@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="th">
 <head>
+<script src="damrong-activity.js?v=2"></script>
 <style id="ipad-touch">
 *{touch-action:manipulation}
 @media (hover:none) and (pointer:coarse){
@@ -571,7 +572,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       if (i >= rows.length) { pushing = false; backoff = 0; saveBase(); setStatus('ok'); if (dirtyKeys.size) schedulePush(50); return; }
       var chunk = rows.slice(i, i + CFG.pushBatch);
       var payload = chunk.map(function (r) { var p = r.rk.split(SEP); return { store: p[0], id: p.slice(1).join(SEP), data: r.deleted ? null : r.data, deleted: r.deleted }; });
-      sb.from(CFG.table).upsert(payload, { onConflict: 'store,id' }).then(function (res) {
+      var writeRequest=sb.from(CFG.table).upsert(payload, { onConflict: 'store,id' });
+      if(window.DamActivity?.tag)window.DamActivity.tag(writeRequest);
+      writeRequest.then(function (res) {
         if (res.error) throw res.error;
         chunk.forEach(function (r) { base.set(r.rk, r.h); });
         i += CFG.pushBatch; next();
@@ -799,6 +802,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     document.body.appendChild(ov);
   }
   function afterLogin0() {
+    window.DamActivity?.connect(sb,'pos');
     ready = false;
     reconcile().then(function (r) {
       if (r !== 'ok') return;
@@ -1108,6 +1112,36 @@ body.navc main{padding-left:max(18px,env(safe-area-inset-left))}
 @media(max-width:700px){.bgrid-tick{grid-template-columns:1fr auto!important}.bgrid-tick>.field:nth-child(2),.bgrid-tick>.field:nth-child(3){grid-column:1 / -1}}
 </style>
 <style id="pos-colors">
+#actPanel{overflow-wrap:anywhere;color:#183451}
+#actPanel .view-title{flex-wrap:wrap;gap:8px}
+.actTools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:14px 0}
+.actTools input,.actTools select,.actTools button{min-height:44px;width:auto;max-width:100%;min-width:0;font-size:15px}
+.actTools input,.actTools select{border:1px solid #c9daed;background:white;border-radius:10px;color:#153d69;padding:8px;flex:1 1 124px}
+#actQuery{flex:2 1 235px}
+#actStatus{background:#eaf3ff;border-radius:12px;padding:13px 16px;margin:14px 0 5px;font-weight:700;color:#104d93}
+#actRows details{border-bottom:1px solid #dfeaf6}
+#actRows summary{display:flex;gap:14px;align-items:flex-start;padding:16px 6px;cursor:pointer;list-style:none}
+#actRows summary::-webkit-details-marker{display:none}
+#actRows time{font-variant-numeric:tabular-nums;font-size:14px;color:#486485;padding-top:4px}
+#actRows summary:after{content:'›';margin-left:auto;color:#266db9;font-weight:bold}
+#actRows details[open] summary:after{transform:rotate(90deg)}
+#actRows details[open]{background:#f6faff}
+#actRows .actLabel{display:inline-block;padding:4px 9px;border-radius:8px;font-size:13px;font-weight:750;background:#e5efff;color:#1655a0;white-space:nowrap}
+#actRows .add,#actRows .confirm{background:#dcf6ee;color:#056448}
+#actRows .delete{background:#ffebeb;color:#ab273b}
+#actRows .ui{background:#edeafa;color:#5a4396}
+#actRows small{display:block;margin-top:4px;color:#526c8e;font-size:14px}
+.actDiff{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:10px;padding:0 12px 14px}
+.actDiff div{padding:12px;background:white;border:1px solid #dae6f5;border-radius:12px;white-space:pre-line;font-size:15px}
+#actMore{margin-top:14px}
+#actMore[hidden]{display:none}
+@media(max-width:620px){#actRows summary{display:grid;grid-template-columns:auto 1fr auto;gap:6px 10px}#actRows .actText{grid-column:1/3;grid-row:2}#actRows summary:after{grid-column:3;grid-row:1}#actRows .actLabel{justify-self:start}.actTools select{flex:1 1 100%}}
+.actDeviceBar{background:#eff6ff;padding:12px;border-radius:12px;color:#154679;font-size:15px;font-weight:700}
+#actRows .actOrigin{color:#1c5f9d;font-weight:650}
+#actSaved:empty{display:none}
+#actName{background:white}
+#actDevice{flex:1 1 195px}
+
 #spTabs button{min-height:44px;padding:9px 13px}
 #spReport[hidden],#spDirectory[hidden]{display:none!important}
 #spReport{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
@@ -1310,6 +1344,7 @@ main:has(#page-pos.active)>.topbar .sub{color:#dae8ff}
     <button class="nav" data-page="customers"><span class="ico">♙</span> ฐานข้อมูลลูกค้า</button>
     <button class="nav" data-page="suppliers"><span class="ico">▦</span> ฐานข้อมูล Supplier</button>
     <button class="nav" data-page="products"><span class="ico">◈</span> ฐานข้อมูลสินค้า</button>
+    <button class="nav" data-page="activity"><span class="ico">◷</span> ประวัติกิจกรรม</button>
     <button class="nav" data-page="backup"><span class="ico">⚙</span> สำรองข้อมูล</button>
   </div>
   <div class="sidefoot">V7 · ใช้ราคา/ลูกค้า/บิลจากระบบใบส่งของ v137 (Chrome เดียวกัน)<br>ยืนยันหน้ากล่อง → ไปกดสร้างบิลในระบบใบส่งของ<br>เก็บข้อมูลใน Browser • สำรอง JSON ทุกวัน</div>
@@ -1455,7 +1490,31 @@ main:has(#page-pos.active)>.topbar .sub{color:#dae8ff}
      <div id="boxBillFoot"></div>
    </div>
  </section>
- <section class="section" id="page-backup">
+ <section class="section" id="page-activity">
+ <div class="panel" id="actPanel">
+  <div class="view-title"><h2>ประวัติกิจกรรม</h2><button type="button" class="btn secondary" id="actRefresh">↻ โหลดใหม่</button></div>
+  <div class="actTools actDeviceBar">
+   <label for="actName" id="actDeviceTitle">ชื่อเครื่องนี้</label>
+   <input type="text" id="actName" maxlength="40" placeholder="เช่น iPad หน้าร้าน" autocomplete="off">
+   <button type="button" class="btn" id="actSaveDevice">บันทึกชื่อเครื่อง</button>
+   <span role="status" id="actSaved"></span>
+  </div>
+  <div class="small muted">ตั้งชื่อครั้งเดียวต่อเบราว์เซอร์ · เปลี่ยนชื่อแล้วประวัติเดิมจะแสดงชื่อใหม่ด้วย</div>
+  <div class="actTools">
+   <input type="date" id="actDay" aria-label="วันที่ทำกิจกรรม">
+   <button type="button" class="btn outline" id="actToday">วันนี้</button>
+   <select id="actDevice" aria-label="กรองตามเครื่อง"><option value="">ทุกเครื่อง</option></select>
+   <select id="actGroup" aria-label="หมวดกิจกรรม"><option value="">ทุกหมวด</option><option>ออเดอร์</option><option>หน้ากล่อง</option><option>บิลและรับเงิน</option><option>จัดซื้อ</option><option>ราคาและสินค้า</option><option>ข้อมูลหลัก</option><option>อื่น ๆ</option></select>
+   <select id="actKind" aria-label="ประเภทกิจกรรม"><option value="">ทุกกิจกรรม</option><option value="add">เพิ่ม / ออกบิล</option><option value="edit">แก้ไข</option><option value="confirm">ยืนยัน</option><option value="delete">ลบ / ยกเลิก</option><option value="ui">เปิดหน้า / คัดลอก / พิมพ์ / ส่งออก</option></select>
+   <input id="actQuery" type="search" placeholder="ค้นหาชื่อ เลขบิล หรือรหัสกล่อง" aria-label="ค้นหากิจกรรม">
+  </div>
+  <div class="small muted" id="actNote">เวลาไทย · รายการแก้ไขแสดงเมื่อซิงค์สำเร็จ · แตะรายการเพื่อดูรายละเอียด</div>
+  <div id="actStatus" role="status"></div>
+  <div id="actRows"></div>
+  <button type="button" class="btn secondary" id="actMore" hidden>ดูเพิ่มอีก 30 รายการ</button>
+ </div>
+</section>
+<section class="section" id="page-backup">
    <div class="panel"><h2>ข้อมูลและการสำรอง</h2><div class="hint warn"><b>สำคัญ:</b> ก่อนเปลี่ยนจาก V4 ให้ Export JSON แล้ว Import เข้ามาใน V5 เพื่อให้ข้อมูลเก่าปลอดภัย · ข้อมูลอยู่ใน Browser เครื่องนี้เท่านั้น หากล้างข้อมูล Chrome เปลี่ยนเครื่อง หรือย้ายที่อยู่ไฟล์ HTML ข้อมูลอาจไม่แสดง กรุณาสำรองเป็น JSON เป็นประจำ</div>
     <div class="row" style="margin:18px 0"><button class="btn" id="exportBackup">↓ ดาวน์โหลดสำรอง JSON</button><button class="btn outline" id="importBackup">↑ นำเข้าข้อมูล JSON</button><input type="file" id="backupFile" accept=".json,application/json" style="display:none"></div>
     <div class="divider"></div><h3>ย้ายข้อมูลจาก DAMRONG OMS เวอร์ชันก่อน</h3><p class="small muted">สามารถนำเข้าไฟล์ JSON Backup ที่ Export จากเวอร์ชัน Text Offline เดิมได้ ระบบจะเปลี่ยนโครงสร้างลูกค้าและออเดอร์ให้ (ข้อมูลกล่องจะไม่ถูกนำมาใช้ในเวอร์ชัน POS นี้)</p><button class="btn secondary sm" id="importOldLocal">ลองนำข้อมูลเวอร์ชันเก่าจาก Chrome นี้</button><div class="divider"></div><div id="dataStats" class="small muted"></div>
@@ -1692,7 +1751,7 @@ function boxBillBanner1(plan,st){
  if(st.key==='changed')return `<div class="box-bill changed">⚠ หน้ากล่องนี้ถูกแก้หลังออกบิล ${esc(st.bill.no)} — ${plan.confirmedAt?'':'ยืนยันหน้ากล่องใหม่ แล้ว'}ไปแก้บิลในระบบใบส่งของ (📚 ประวัติบิล) ให้ตรง</div>`;
  if(st.key==='ready')return `<div class="box-bill ready">🧾 พร้อมออกบิล — เปิดระบบใบส่งของ v137 หน้า 📋 สร้างบิล แล้วกด “📄 สร้างบิล” ที่แผงออเดอร์จาก POS<div class="small" style="margin-top:6px;font-weight:500">ถ้าแผงนั้นไม่ขึ้นออเดอร์นี้: <button type="button" class="btn secondary sm" onclick="copyPlanForInvoice('${esc(plan.id)}')">📋 คัดลอกไปวางในใบส่งของ</button> แล้ววางในช่อง “วางข้อความจาก LINE” กดสร้างใบส่งของ</div></div>`;
  return '<div class="box-bill box">ขั้นต่อไป: ตรวจกล่องให้ยอดตรงกับออเดอร์ แล้วกด “✓ ยืนยันความถูกต้อง” จึงจะออกบิลได้</div>'}
-function copyPlanForInvoice(pid){const plan=(db.boxLabels||[]).find(x=>x.id===pid);if(!plan||!plan.confirmedAt)return toast('ยืนยันหน้ากล่องก่อน');const c=getCustomer(plan.customerId)||{};const payload={plan:{id:plan.id,date:plan.date,customerId:plan.customerId,labelName:plan.labelName,labelPhone:plan.labelPhone,labelTransport:plan.labelTransport,boxes:plan.boxes,confirmedAt:plan.confirmedAt,changesFromOrder:plan.changesFromOrder||[]},prices:orderPriceMap(plan.date,plan.customerId),cust:{name:c.name,billName:c.billName||'',province:c.province,phone:c.phone,transport:c.transport}};copyText('#DAMRONG-POS V7 · '+(c.name||'')+' · '+dmyShort(plan.date)+'\n'+JSON.stringify(payload),'คัดลอกออเดอร์แล้ว → วางในช่อง “วางข้อความจาก LINE” ของใบส่งของ แล้วกดสร้างใบส่งของ')}window.copyPlanForInvoice=copyPlanForInvoice;
+function copyPlanForInvoice(pid){const plan=(db.boxLabels||[]).find(x=>x.id===pid);if(!plan||!plan.confirmedAt)return toast('ยืนยันหน้ากล่องก่อน');const c=getCustomer(plan.customerId)||{};const payload={plan:{id:plan.id,date:plan.date,customerId:plan.customerId,labelName:plan.labelName,labelPhone:plan.labelPhone,labelTransport:plan.labelTransport,boxes:plan.boxes,confirmedAt:plan.confirmedAt,changesFromOrder:plan.changesFromOrder||[]},prices:orderPriceMap(plan.date,plan.customerId),cust:{name:c.name,billName:c.billName||'',province:c.province,phone:c.phone,transport:c.transport}};copyText('#DAMRONG-POS V7 · '+(c.name||'')+' · '+dmyShort(plan.date)+'\n'+JSON.stringify(payload),'คัดลอกออเดอร์แล้ว → วางในช่อง “วางข้อความจาก LINE” ของใบส่งของ แล้วกดสร้างใบส่งของ','copy_bill')}window.copyPlanForInvoice=copyPlanForInvoice;
 // ราคาต่อหน่วยจากออเดอร์ที่ยืนยันแล้ว (key = ชื่อสินค้าแบบ skuKey) — ใบส่งของใช้เป็นราคาในบิล
 function orderPriceMap(date,cid){const m={};db.orders.filter(o=>o.confirmed&&o.date===date&&o.customerId===cid).sort((a,b)=>(a.updatedAt||'').localeCompare(b.updatedAt||'')).forEach(o=>(o.items||[]).forEach(it=>{const p=getProduct(it.productId);if(p&&n(it.price)>0)m[skuKey(p.name)]=n(it.price)}));return m}
 // ══════════ V7.4 · คิวหน้ากล่อง ══════════
@@ -1727,7 +1786,7 @@ function boxDaySummary(pending,done){const recent=pending.concat(done);const td=
  ${rows.length?'':`<div class="small muted" style="padding:10px 2px">${esc(dayLabel(boxSumDay))} ไม่มีออเดอร์ที่ยืนยันแล้ว</div>`}
  <div class="tablewrap"${rows.length?'':' style="display:none"'}><table class="bsum-tb"><thead><tr><th>ลูกค้า</th><th>ญ</th><th>ล</th><th>รวม</th><th>กก.</th><th>สถานะ</th></tr></thead><tbody>${rows.map(r=>`<tr onclick="gotoBox('${esc(r.x.date)}','${esc(r.x.cid)}')"><td>${esc(r.name)}</td><td>${r.st?r.c.L:'—'}</td><td>${r.st?r.c.S:'—'}</td><td><b>${r.st?r.c.n:'—'}</b></td><td>${kg(r.x.kg)}</td><td>${stTag(r)}</td></tr>`).join('')}</tbody>
  <tfoot><tr><td>รวม ${rows.length} ราย</td><td>${T.L}</td><td>${T.S}</td><td><b>${T.n}</b></td><td>${kg(T.kg)}</td><td></td></tr></tfoot></table></div></div>`}
-window.copyBoxDaySummary=()=>{const rows=boxSumRows().filter(x=>x.date===boxSumDay);let L=0,S=0;const lines=rows.map(x=>{const c=boxCounts(x.plan);L+=c.L;S+=c.S;return `${getCustomer(x.cid)?.name||'?'}  ${x.plan?boxCountTxt(c):'ยังไม่จัด'}`});const t=`สรุปกล่อง ${dayLabel(boxSumDay)}\n`+lines.join('\n')+`\nรวม ญ ${L} · ล ${S} = ${L+S} กล่อง`;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('คัดลอกสรุปกล่องแล้ว')).catch(()=>prompt('คัดลอกข้อความนี้',t))};
+window.copyBoxDaySummary=()=>{const rows=boxSumRows().filter(x=>x.date===boxSumDay);let L=0,S=0;const lines=rows.map(x=>{const c=boxCounts(x.plan);L+=c.L;S+=c.S;return `${getCustomer(x.cid)?.name||'?'}  ${x.plan?boxCountTxt(c):'ยังไม่จัด'}`});const t=`สรุปกล่อง ${dayLabel(boxSumDay)}\n`+lines.join('\n')+`\nรวม ญ ${L} · ล ${S} = ${L+S} กล่อง`;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>{window.DamActivity?.record('copy');toast('คัดลอกสรุปกล่องแล้ว')}).catch(()=>prompt('คัดลอกข้อความนี้',t))};
 function renderBoxQueue(){const el=$('boxQueue');if(!el)return;const {pending,done,drafts}=boxQueueData();const cur=activeBoxFormKey||boxPlanKey();
  const card=(x,isDone)=>{const c=getCustomer(x.cid),on=cur&&cur.cid===x.cid&&cur.date===x.date;const st=(x.plan&&(x.plan.customerChanges||[]).length&&!x.plan.confirmedAt?'<span class="tag red">🛒 ลูกค้าแก้ออเดอร์ · ยืนยันใหม่</span>':'')+(isDone?stageTag(x.stage):(x.plan?'<span class="tag orange">จัดแล้ว · ยังไม่ยืนยัน</span>':'<span class="tag">ยังไม่เริ่ม</span>'));return `<button type="button" class="qcard${on?' on':''}${isDone?' done':''}" onclick="gotoBox('${esc(x.date)}','${esc(x.cid)}')"><b>${esc(c?.name||'?')}</b><span class="small muted">${kg(x.kg)} กก. · ${x.items.size} รายการ${c?.province?' · '+esc(c.province):''}</span>${x.plan&&x.plan.boxes?.length?`<span class="qbox">📦 ${boxCountTxt(boxCounts(x.plan))} <small>(${boxCounts(x.plan).n} กล่อง)</small></span>`:''}${st}</button>`};
  const byDate=list=>{const m=new Map();list.forEach(x=>{if(!m.has(x.date))m.set(x.date,[]);m.get(x.date).push(x)});return [...m].map(([d,xs])=>`<div class="qday"><div class="qdate">${esc(dayLabel(d))} <span>${xs.length} ราย</span></div><div class="qgrid">${xs.map(x=>card(x,xs===null)).join('')}</div></div>`).join('')};
@@ -1872,7 +1931,7 @@ function psData(){const recs=psRecs().filter(x=>psCat==='all'||posCatOf(x.name)=
 const dShort=iso=>{const [y,m,d]=iso.split('-');return `${+d}/${+m}`};
 function psRangeLabel(){return psFrom===psTo?(psFrom===today()?'วันนี้ '+dShort(psFrom):dShort(psFrom)+'/'+(+psFrom.slice(0,4)+543)):`${dShort(psFrom)} – ${dShort(psTo)}`}
 function psCopyText(s){const items=[...s.items.values()].sort((a,b)=>a.name.localeCompare(b.name,'th'));return `สรุปสั่ง ${s.name} · ${psRangeLabel()}${psCat!=='all'?' · หมวด'+psCat:''}\n`+items.map(i=>`${i.name}      ${kg(i.kg)}`).join('\n')+`\nรวม ${kg(s.kg)} กก.`}
-window.psCopy=sid=>{const s=psData().find(x=>x.sid===sid);if(!s)return;const t=psCopyText(s);(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('คัดลอกสรุป '+s.name+' แล้ว')).catch(()=>prompt('คัดลอกข้อความนี้',t))};
+window.psCopy=sid=>{const s=psData().find(x=>x.sid===sid);if(!s)return;const t=psCopyText(s);(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>{window.DamActivity?.record('copy_purchase');toast('คัดลอกสรุป '+s.name+' แล้ว')}).catch(()=>prompt('คัดลอกข้อความนี้',t))};
 function renderPurchaseSummary(){const el=$('pSumView');if(!el||pTab!=='sum')return;if(!psFrom){psFrom=psTo=today()}
  const data=psData(),multi=psFrom!==psTo,total=num(data.reduce((a,s)=>a+s.kg,0)),rounds=data.reduce((a,s)=>a+s.rounds.size,0);
  const days=[];if(multi){let d=psFrom,g=0;while(d<=psTo&&g++<62){days.push(d);d=addDaysIso(d,1)}}
@@ -1932,7 +1991,7 @@ const opts=(arr,value,placeholder)=>`<option value="">${esc(placeholder||'— �
 function toast(s){$('toast').textContent=s;$('toast').classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('toast').classList.remove('show'),2900)}
 let page='pos',editOrder=null,selectedCustomer=null,productInputs=[{productId:'',qty:''}],modalMode='',modalId=null,modalCallback=null;
 let orderDate=today();$('orderDate').value=orderDate;$('purchaseDate').value=orderDate;$('historyDate').value=orderDate;setTimeout(()=>{if($('boxDate'))$('boxDate').value=orderDate},0);
-function go(name){page=name;document.querySelectorAll('.nav').forEach(x=>x.classList.toggle('active',x.dataset.page===name));document.querySelectorAll('.section').forEach(x=>x.classList.toggle('active',x.id==='page-'+name));$('pageTitle').textContent=({pos:'รับออเดอร์ (POS)',purchase:'สรุปยอดจัดซื้อ',history:'ประวัติออเดอร์',boxes:'หน้ากล่อง',customers:'ฐานข้อมูลลูกค้า',suppliers:'ฐานข้อมูล Supplier',products:'ฐานข้อมูลสินค้า',backup:'สำรองข้อมูล'})[name];renderAll();window.scrollTo(0,0)}window.go=go;
+function go(name){page=name;document.querySelectorAll('.nav').forEach(x=>x.classList.toggle('active',x.dataset.page===name));document.querySelectorAll('.section').forEach(x=>x.classList.toggle('active',x.id==='page-'+name));$('pageTitle').textContent=({pos:'รับออเดอร์ (POS)',purchase:'สรุปยอดจัดซื้อ',history:'ประวัติออเดอร์',boxes:'หน้ากล่อง',customers:'ฐานข้อมูลลูกค้า',suppliers:'ฐานข้อมูล Supplier',products:'ฐานข้อมูลสินค้า',activity:'ประวัติกิจกรรม',backup:'สำรองข้อมูล'})[name];if(name==='activity'){if(window.DamActivity)window.DamActivity.load();else $('actStatus').textContent='โหลดส่วนประวัติไม่ได้ กรุณาเปิดหน้านี้ใหม่'}else{window.DamActivity?.leave();if(['boxes','purchase','history','suppliers'].includes(name))window.DamActivity?.record('open_'+name);renderAll()}window.scrollTo(0,0)}window.go=go;
 document.querySelectorAll('.nav').forEach(el=>el.addEventListener('click',()=>{go(el.dataset.page);closeNav()}));
 (function(){
  var K='damrong_nav_v1';
@@ -2220,9 +2279,9 @@ function formatPurchaseLines(lines,date){
  const shortDate=formatPurchaseDate(date);
  return body?(shortDate?shortDate+'\n\n':'')+body:'';
 }
-function copyText(text,message){
+function copyText(text,message,activity='copy_purchase'){
  if(!text.trim())return toast('ไม่มีรายการให้คัดลอก');
- if(navigator.clipboard?.writeText){navigator.clipboard.writeText(text).then(()=>toast(message||'คัดลอกเรียบร้อย')).catch(()=>window.prompt('คัดลอกข้อความนี้',text));}
+ if(navigator.clipboard?.writeText){navigator.clipboard.writeText(text).then(()=>{window.DamActivity?.record(activity);toast(message||'คัดลอกเรียบร้อย')}).catch(()=>window.prompt('คัดลอกข้อความนี้',text));}
  else window.prompt('คัดลอกข้อความนี้',text);
 }
 function purchaseGroups(date){
@@ -2410,7 +2469,7 @@ function setSupplierReport(show){
  for(const [id,on] of [['spListTab',!show],['spTotalTab',show]]){
   $(id).classList.toggle('on',on);$(id).setAttribute('aria-pressed',String(on));
  }
- if(show)renderSupplierDaily();
+ if(show){window.DamActivity?.record('open_total');renderSupplierDaily()}
 }
 $('spListTab').onclick=()=>setSupplierReport(false);
 $('spTotalTab').onclick=()=>setSupplierReport(true);
@@ -2558,8 +2617,8 @@ function ensureCopyReady(plan){
  }
  return true;
 }
-function copyBoxLabel(idx){const plan=collectBoxPlanFromDOM();if(!plan||!ensureCopyReady(plan))return;renumberBoxes(plan.boxes);const box=plan.boxes[idx];if(!box||!box.items.some(it=>it.name&&n(it.qty)>0))return toast('กล่องนี้ยังไม่มีสินค้า');if(!persistBoxPlan(plan))return;boxSaveFeedback('บันทึกก่อนคัดลอกแล้ว');copyText(formatBoxLabel(plan,box),`คัดลอกป้ายกล่อง ${box.type} ${box.number} (พร้อมเบอร์และขนส่ง) แล้ว`)}window.copyBoxLabel=copyBoxLabel;
-function copyAllBoxLabels(){const plan=collectBoxPlanFromDOM();if(!plan||!ensureCopyReady(plan))return;renumberBoxes(plan.boxes);if(!persistBoxPlan(plan))return;boxSaveFeedback('บันทึกก่อนคัดลอกแล้ว');copyText(plan.boxes.filter(b=>b.items.some(it=>it.name&&n(it.qty)>0)).map(b=>formatBoxLabel(plan,b)).join('\n\n'),'คัดลอกป้ายทุกกล่องพร้อมเบอร์และขนส่งแล้ว')}window.copyAllBoxLabels=copyAllBoxLabels;
+function copyBoxLabel(idx){const plan=collectBoxPlanFromDOM();if(!plan||!ensureCopyReady(plan))return;renumberBoxes(plan.boxes);const box=plan.boxes[idx];if(!box||!box.items.some(it=>it.name&&n(it.qty)>0))return toast('กล่องนี้ยังไม่มีสินค้า');if(!persistBoxPlan(plan))return;boxSaveFeedback('บันทึกก่อนคัดลอกแล้ว');copyText(formatBoxLabel(plan,box),`คัดลอกป้ายกล่อง ${box.type} ${box.number} (พร้อมเบอร์และขนส่ง) แล้ว`,'copy_box')}window.copyBoxLabel=copyBoxLabel;
+function copyAllBoxLabels(){const plan=collectBoxPlanFromDOM();if(!plan||!ensureCopyReady(plan))return;renumberBoxes(plan.boxes);if(!persistBoxPlan(plan))return;boxSaveFeedback('บันทึกก่อนคัดลอกแล้ว');copyText(plan.boxes.filter(b=>b.items.some(it=>it.name&&n(it.qty)>0)).map(b=>formatBoxLabel(plan,b)).join('\n\n'),'คัดลอกป้ายทุกกล่องพร้อมเบอร์และขนส่งแล้ว','copy_boxes')}window.copyAllBoxLabels=copyAllBoxLabels;
 $('boxPlanHeader').addEventListener('input',e=>{if(e.target.matches('input'))silentSaveBoxEdits()});
 $('boxCards').addEventListener('input',e=>{if(e.target.matches('.box-item-name,.box-item-qty'))silentSaveBoxEdits()});
 $('boxCards').addEventListener('change',e=>{if(e.target.matches('.box-type')){silentSaveBoxEdits();renderBoxPlanner(activeBoxFormKey?.cid)}});
@@ -2577,7 +2636,7 @@ function openProductModal(pid){const p=getProduct(pid)||{};const lines=collectPo
 $('modalForm').addEventListener('submit',e=>{e.preventDefault();if(!modalCallback)return;const form=Object.fromEntries(new FormData(e.target).entries());try{const msg=modalCallback(form);if(!store())return;closeModal();renderPosLines();renderAll();toast(msg)}catch(err){if(err.message!=='ยกเลิกรายการ')alert(err.message)}});
 $('modal').addEventListener('close',()=>{modalMode='';modalCallback=null});
 // Backup & legacy migration
-function downloadJSON(data,filename){const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+function downloadJSON(data,filename){const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;a.click();window.DamActivity?.record('export');setTimeout(()=>URL.revokeObjectURL(url),1000)}
 $('exportBackup').onclick=()=>{downloadJSON({format:'damrong-pos-local-v1',exportedAt:new Date().toISOString(),data:db},'damrong_pos_backup_'+today()+'.json');toast('ดาวน์โหลดไฟล์สำรองแล้ว')};
 $('importBackup').onclick=()=>$('backupFile').click();
 $('backupFile').onchange=async e=>{const file=e.target.files?.[0];if(!file)return;try{const j=JSON.parse(await file.text()),data=normalizeImport(j);if(!confirm('นำเข้าข้อมูลจะเขียนทับข้อมูล POS ปัจจุบัน กรุณาสำรองไว้ก่อน ยืนยันหรือไม่?'))return;db=data;upgradePurchaseRounds();store();resetPos();renderAll();toast('นำเข้าข้อมูลสำเร็จ')}catch(err){alert('นำเข้าไม่สำเร็จ: '+err.message)}finally{e.target.value=''}};

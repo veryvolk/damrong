@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="th">
 <head>
+<script src="damrong-activity.js?v=2"></script>
 <style id="ipad-touch">
 *{touch-action:manipulation}
 @media (hover:none) and (pointer:coarse){
@@ -569,7 +570,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       if (i >= rows.length) { pushing = false; backoff = 0; saveBase(); setStatus('ok'); if (dirtyKeys.size) schedulePush(50); return; }
       var chunk = rows.slice(i, i + CFG.pushBatch);
       var payload = chunk.map(function (r) { var p = r.rk.split(SEP); return { store: p[0], id: p.slice(1).join(SEP), data: r.deleted ? null : r.data, deleted: r.deleted }; });
-      sb.from(CFG.table).upsert(payload, { onConflict: 'store,id' }).then(function (res) {
+      var writeRequest=sb.from(CFG.table).upsert(payload, { onConflict: 'store,id' });
+      if(window.DamActivity?.tag)window.DamActivity.tag(writeRequest);
+      writeRequest.then(function (res) {
         if (res.error) throw res.error;
         chunk.forEach(function (r) { base.set(r.rk, r.h); });
         i += CFG.pushBatch; next();
@@ -797,6 +800,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     document.body.appendChild(ov);
   }
   function afterLogin0() {
+    window.DamActivity?.connect(sb,'bill');
     ready = false;
     reconcile().then(function (r) {
       if (r !== 'ok') return;
@@ -2367,7 +2371,7 @@ function exportBulkCSV() {
   var a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = "รายการบิล-" + nm + "-" + todayISO() + ".csv";
-  a.click();
+  a.click();window.DamActivity?.record('export');
 }
 /* ============ END BULK PDF EXPORT ============ */
 
@@ -2399,7 +2403,7 @@ function showDuplicateBills() {
     var a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = "เลขบิลซ้ำ-" + todayISO() + ".txt";
-    a.click();
+    a.click();window.DamActivity?.record('export');
   }
 }
 
@@ -3287,7 +3291,7 @@ function exportPrices() {
   var a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = "ราคาสินค้า-แพดำรงค์.json";
-  a.click();
+  a.click();window.DamActivity?.record('export');
 }
 
 function exportPricesJSON() {
@@ -3297,7 +3301,7 @@ function exportPricesJSON() {
   var a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = "ราคาสินค้า-แพดำรงค์.json";
-  a.click();
+  a.click();window.DamActivity?.record('export');
 }
 
 function importPrices(input) {
@@ -5710,15 +5714,15 @@ function doExportInfo(card) {
     if(navigator.clipboard && window.ClipboardItem){
       canvas.toBlob(async function(blob){
         try{
-          await navigator.clipboard.write([new ClipboardItem({"image/png":blob})]);
+          await navigator.clipboard.write([new ClipboardItem({"image/png":blob})]);window.DamActivity?.record('copy');
           alert("✅ คัดลอกรูปสรุปแล้ว นำไปแชร์ได้เลย");
         }catch(e){
-          var a=document.createElement("a");a.download="สรุปยอดขาย.png";a.href=canvas.toDataURL("image/png");a.click();
+          var a=document.createElement("a");a.download="สรุปยอดขาย.png";a.href=canvas.toDataURL("image/png");a.click();window.DamActivity?.record('export');
           alert("ดาวน์โหลดรูปสรุปแล้ว");
         }
       },"image/png");
     } else {
-      var a=document.createElement("a");a.download="สรุปยอดขาย.png";a.href=canvas.toDataURL("image/png");a.click();
+      var a=document.createElement("a");a.download="สรุปยอดขาย.png";a.href=canvas.toDataURL("image/png");a.click();window.DamActivity?.record('export');
       alert("ดาวน์โหลดรูปสรุปแล้ว");
     }
   }).catch(function(err){
@@ -5743,7 +5747,7 @@ function exportReportCSV(){
   });
   var blob=new Blob([rows.join("\n")],{type:"text/csv;charset=utf-8"});
   var a=document.createElement("a"); a.href=URL.createObjectURL(blob);
-  a.download="รายงาน.csv"; a.click();
+  a.download="รายงาน.csv"; a.click();window.DamActivity?.record('export');
 }
 /* ========================================== */
 function showCustAC(inp, dropdown, phInp) {
@@ -5844,7 +5848,7 @@ function copyImage() {
     .then(function(b){ restore(); return b; }, function(e){ restore(); throw e; });
 
   function done() {
-    if(btn){ btn.textContent="✅ คัดลอกแล้ว!"; btn.disabled=false; }
+    window.DamActivity?.record('copy');if(btn){ btn.textContent="✅ คัดลอกแล้ว!"; btn.disabled=false; }
     setTimeout(function(){ if(btn) btn.textContent="📋 คัดลอกรูป"; }, 2500);
   }
   function fail() {
@@ -6009,7 +6013,7 @@ function doMergeCust(from, to) {
     var a = document.createElement("a");
     a.href = URL.createObjectURL(bk);
     a.download = "backup-merge-" + new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-") + ".json";
-    a.click();
+    a.click();window.DamActivity?.record('export');
   } catch (e) {}
 
   var renamed = {};
@@ -6203,7 +6207,7 @@ function exportCSV() {
   });
   var blob = new Blob([rows.join("\n")],{type:"text/csv;charset=utf-8"});
   var a = document.createElement("a"); a.href=URL.createObjectURL(blob);
-  a.download="ประวัติบิล.csv"; a.click();
+  a.download="ประวัติบิล.csv"; a.click();window.DamActivity?.record('export');
 }
 function clearAllHistory() {
   if (!confirm("ลบประวัติบิลทั้งหมด?\nไม่สามารถกู้คืนได้")) return;
@@ -8620,7 +8624,7 @@ async function captureCommSlip(mode) {
     if(mode === "copy"){
       c.toBlob(async function(blob){
         try {
-          await navigator.clipboard.write([new ClipboardItem({"image/png": blob})]);
+          await navigator.clipboard.write([new ClipboardItem({"image/png": blob})]);window.DamActivity?.record('copy');
           alert("คัดลอกรูปแล้ว ✓ วางในแชทได้เลย");
         } catch(err){ alert("คัดลอกไม่สำเร็จ ลองกด 'บันทึกรูป' แทน"); }
       });
@@ -8630,7 +8634,7 @@ async function captureCommSlip(mode) {
       var a = document.createElement("a");
       a.download = "คอม-" + (rec?rec.person:"") + "-" + (rec?rec.period:"") + ".png";
       a.href = c.toDataURL("image/png");
-      a.click();
+      a.click();window.DamActivity?.record('export');
     }
   } catch(err){ alert("เกิดข้อผิดพลาด: " + err.message); }
 }
@@ -9623,19 +9627,19 @@ async function captureStatement(mode) {
       var a=document.createElement("a");
       a.download = "สรุปยอด-"+(_stmtCust||"ลูกค้า")+"-"+todayISO()+".png";
       a.href = c.toDataURL("image/png");
-      a.click();
+      a.click();window.DamActivity?.record('export');
       return;
     }
     await new Promise(function(resolve){
       c.toBlob(async function(blob){
         try {
-          await navigator.clipboard.write([ new ClipboardItem({"image/png": blob}) ]);
+          await navigator.clipboard.write([ new ClipboardItem({"image/png": blob}) ]);window.DamActivity?.record('copy');
           alert("✅ คัดลอกรูปแล้ว วางในแชท LINE ได้เลย");
         } catch(err) {
           var a2=document.createElement("a");
           a2.download = "สรุปยอด-"+(_stmtCust||"ลูกค้า")+"-"+todayISO()+".png";
           a2.href = c.toDataURL("image/png");
-          a2.click();
+          a2.click();window.DamActivity?.record('export');
           alert("คัดลอกไม่ได้ในโหมดนี้ จึงบันทึกเป็นไฟล์รูปให้แทน");
         }
         resolve();
@@ -9850,7 +9854,7 @@ function backupAll(silent) {
   var a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = "สำรองข้อมูล-แพดำรงค์-" + dateStr + ".json";
-  a.click();
+  a.click();window.DamActivity?.record('export');
 
   safeSet(KBACKUP, Date.now().toString());
   localStorage.removeItem(KBACKUP_DISMISS);
