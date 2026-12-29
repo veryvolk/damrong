@@ -5,6 +5,7 @@ set local statement_timeout='10s';
 create schema damrong_log;
 revoke all on schema damrong_log from public,anon,authenticated;
 create table damrong_log.owner_account(singleton boolean primary key check(singleton), uid uuid not null);
+alter table damrong_log.owner_account enable row level security;
 revoke all on damrong_log.owner_account from public,anon,authenticated;
 insert into damrong_log.owner_account(singleton,uid)
  values(true,(select id from auth.users where deleted_at is null));
