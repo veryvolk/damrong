@@ -1087,6 +1087,9 @@ body.navc main{padding-left:max(18px,env(safe-area-inset-left))}
 .btn.btn-confirm:hover{background:#15803d!important}
 .qbox{display:inline-block;margin:4px 0 2px;font-size:13px;font-weight:800;color:#0b3a6e;background:#eaf2fb;border-radius:8px;padding:3px 8px}.qbox small{font-weight:600;color:#5b7190}
 .bsum{border:1px solid #d6e4f3;background:#f7fbff;border-radius:16px;padding:12px 14px;margin:6px 0 14px}
+.bsum-groups{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.bsum-groups .bsum-group{display:inline-flex;align-items:center;gap:5px;background:white;border:1px solid #d5e5f7;border-radius:9px;padding:3px 8px;color:#123b70;font-size:16px;line-height:1.4;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bsum-groups .bsum-group>span{font-size:19px}
 .bsum-closed{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;width:100%;text-align:left;font:inherit;font-size:15px;color:#16325c;cursor:pointer}.bsum-closed b{color:#0b3a6e}
 .bsum-tg{margin-left:auto;border:1px solid #cfdcec;background:#fff;color:#0b5cad;border-radius:10px;padding:7px 12px;font:inherit;font-size:14px;font-weight:800;cursor:pointer}.bsum-head .bsum-tg{margin-left:6px}
 .bsum-pick{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin:8px 0 2px}.bsum-pick input{padding:6px 10px;border:1px solid #cfdcec;border-radius:10px;background:#fff}.bsum-head{display:flex;flex-direction:column;gap:8px}.bsum-head .dchip{margin-left:4px}
@@ -1773,16 +1776,34 @@ window.setBoxSumDay=d=>{boxSumDay=d;renderBoxQueue()};
 window.shiftBoxSumDay=n=>setBoxSumDay(isoShift(boxSumDay||today(),n));
 window.isoShift=(iso,d)=>{const x=new Date(iso+'T00:00:00');x.setDate(x.getDate()+d);return `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`};
 function boxSumRows(){const q=boxQueueData(boxSumDay);return q.pending.concat(q.done)}
+function boxGroupSummary(rows){
+ const counts={'อื่น':0,'กุ้ง':0,'ปู':0,'ว่าง':0};
+ for(const {x} of rows)for(const box of x.plan?.boxes||[]){
+  // หนึ่งกล่องนับครั้งเดียว กล่องผสมยึดน้ำหนักรวมมากสุด ถ้าเท่ากันใช้กลุ่มแรก
+  const weights=new Map();
+  for(const item of box.items||[]){
+   const qty=n(item.qty);
+   if(qty<=0||!String(item.name||'').trim())continue;
+   const group=packGroup(item.name);
+   weights.set(group,num((weights.get(group)||0)+qty));
+  }
+  let winner='ว่าง',max=0;
+  for(const [group,weight] of weights)if(weight>max){max=weight;winner=group}
+  counts[winner]++;
+ }
+ const badge=(symbol,key,label)=>`<span class="bsum-group" title="${label}" aria-label="${label} ${counts[key]} กล่อง"><span aria-hidden="true">${symbol}</span> <b>${counts[key]}</b></span>`;
+ return '<span class="bsum-groups">'+badge('🦑','อื่น','หมึกและอื่น ๆ')+badge('🦐','กุ้ง','กุ้ง')+badge('🦀','ปู','ปู')+(counts['ว่าง']?badge('📭','ว่าง','กล่องว่าง'):'')+'</span>';
+}
 function boxDaySummary(pending,done){const recent=pending.concat(done);const td=today();const days=[...new Set(recent.map(x=>x.date).concat(td))].sort();
  if(!boxSumDay)boxSumDay=td;
  const all=boxSumRows();
  const rows=all.filter(x=>x.date===boxSumDay).map(x=>{const c=boxCounts(x.plan);return{x,c,name:getCustomer(x.cid)?.name||'?',st:!x.plan?0:(x.plan.confirmedAt?2:1)}}).sort((a,b)=>b.st-a.st||a.name.localeCompare(b.name,'th'));
  const T=rows.reduce((a,r)=>({L:a.L+r.c.L,S:a.S+r.c.S,n:a.n+r.c.n,kg:a.kg+n(r.x.kg)}),{L:0,S:0,n:0,kg:0});const ok=rows.filter(r=>r.st===2).length,notStart=rows.filter(r=>r.st===0).length;
  const stTag=r=>r.st===2?'<span class="tag green">ยืนยันแล้ว</span>':r.st===1?'<span class="tag orange">กำลังจัด</span>':'<span class="tag">ยังไม่เริ่ม</span>';
- if(!boxSumOpen)return `<button type="button" class="bsum bsum-closed" onclick="toggleBoxSum()"><b>📦 สรุปกล่อง</b><span class="small muted">${esc(dayLabel(boxSumDay))}</span><span>ญ <b>${T.L}</b> · ล <b>${T.S}</b> · รวม <b>${T.n}</b> กล่อง</span><span class="small muted">ยืนยันแล้ว ${ok}/${rows.length} ราย</span><span class="bsum-tg">▼ เปิดดู</span></button>`;
+ if(!boxSumOpen)return `<button type="button" class="bsum bsum-closed" onclick="toggleBoxSum()"><b>📦 สรุปกล่อง</b><span class="small muted">${esc(dayLabel(boxSumDay))}</span><span>ญ <b>${T.L}</b> · ล <b>${T.S}</b> · รวม <b>${T.n}</b> กล่อง</span>${boxGroupSummary(rows)}<span class="small muted">ยืนยันแล้ว ${ok}/${rows.length} ราย</span><span class="bsum-tg">▼ เปิดดู</span></button>`;
  return `<div class="bsum"><div class="bsum-head"><div><b>📦 สรุปกล่อง</b> <button type="button" class="bsum-tg" onclick="toggleBoxSum()">▲ พับเก็บ</button> ${days.map(d=>`<button type="button" class="dchip${d===boxSumDay?' on':''}" onclick="setBoxSumDay('${esc(d)}')">${esc(dayLabel(d))}</button>`).join('')}</div>
  <div class="bsum-pick"><button type="button" class="dchip" onclick="shiftBoxSumDay(-1)" aria-label="วันก่อนหน้า">◀</button><label class="small muted">เลือกวันย้อนหลัง</label><input type="date" class="datefield" value="${esc(boxSumDay)}" onchange="if(this.value)setBoxSumDay(this.value)"><button type="button" class="dchip" onclick="shiftBoxSumDay(1)" aria-label="วันถัดไป">▶</button>${days.includes(boxSumDay)?'':`<span class="small muted">${esc(dayLabel(boxSumDay))}</span>`}<button type="button" class="dchip" onclick="setBoxSumDay('${esc(td)}')">วันนี้</button></div>
- <div class="bsum-tot"><span>ญ <b>${T.L}</b></span><span>ล <b>${T.S}</b></span><span>รวม <b>${T.n}</b> กล่อง</span><span class="small muted">ยืนยันแล้ว ${ok}/${rows.length} ราย${notStart?` · ยังไม่เริ่ม ${notStart} ราย (ยังไม่นับกล่อง)`:''}</span><button type="button" class="btn outline sm" onclick="copyBoxDaySummary()">⧉ คัดลอกสรุป</button></div></div>
+ <div class="bsum-tot"><span>ญ <b>${T.L}</b></span><span>ล <b>${T.S}</b></span><span>รวม <b>${T.n}</b> กล่อง</span>${boxGroupSummary(rows)}<span class="small muted">ยืนยันแล้ว ${ok}/${rows.length} ราย${notStart?` · ยังไม่เริ่ม ${notStart} ราย (ยังไม่นับกล่อง)`:''}</span><button type="button" class="btn outline sm" onclick="copyBoxDaySummary()">⧉ คัดลอกสรุป</button></div></div>
  ${rows.length?'':`<div class="small muted" style="padding:10px 2px">${esc(dayLabel(boxSumDay))} ไม่มีออเดอร์ที่ยืนยันแล้ว</div>`}
  <div class="tablewrap"${rows.length?'':' style="display:none"'}><table class="bsum-tb"><thead><tr><th>ลูกค้า</th><th>ญ</th><th>ล</th><th>รวม</th><th>กก.</th><th>สถานะ</th></tr></thead><tbody>${rows.map(r=>`<tr onclick="gotoBox('${esc(r.x.date)}','${esc(r.x.cid)}')"><td>${esc(r.name)}</td><td>${r.st?r.c.L:'—'}</td><td>${r.st?r.c.S:'—'}</td><td><b>${r.st?r.c.n:'—'}</b></td><td>${kg(r.x.kg)}</td><td>${stTag(r)}</td></tr>`).join('')}</tbody>
  <tfoot><tr><td>รวม ${rows.length} ราย</td><td>${T.L}</td><td>${T.S}</td><td><b>${T.n}</b></td><td>${kg(T.kg)}</td><td></td></tr></tfoot></table></div></div>`}
