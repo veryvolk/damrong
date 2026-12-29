@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="th">
 <head>
+<script src="damrong-activity.js?v=1"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="theme-color" content="#14243e"><meta name="apple-mobile-web-app-title" content="ดำรงค์"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1632,9 +1633,9 @@ function stmtFileName(c) { return 'สรุปยอด-' + safeName(c.name) + 
 function saveBlob(blob, name) {
   var f = null; try { f = new File([blob], name, { type: 'image/png' }); } catch (e) { }
   if (f && navigator.canShare && navigator.canShare({ files: [f] })) {   /* iPad / มือถือ: เปิดเมนูแชร์ (บันทึกรูป / ส่ง LINE) */
-    return navigator.share({ files: [f] }).catch(function () { });
+    return navigator.share({ files: [f] }).then(()=>window.DamActivity?.record('export')).catch(function () { });
   }
-  var a = document.createElement('a'); a.download = name; a.href = URL.createObjectURL(blob); document.body.appendChild(a); a.click();
+  var a = document.createElement('a'); a.download = name; a.href = URL.createObjectURL(blob); document.body.appendChild(a); a.click();window.DamActivity?.record('export');
   setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
   return Promise.resolve();
 }
@@ -1651,9 +1652,9 @@ function copyImage(makeCanvas, fileName, btn) {
     var p;
     /* ส่ง Promise เข้า ClipboardItem ทันทีในจังหวะที่แตะปุ่ม (Safari/iPad ต้องการแบบนี้) */
     try { p = navigator.clipboard.write([new ClipboardItem({ 'image/png': blobP })]); } catch (e) { p = Promise.reject(e); }
-    p.then(function () { done('✅ คัดลอกรูปแล้ว — ไปวางในแชท LINE ได้เลย'); }, function () {
+    p.then(function () { window.DamActivity?.record('copy');done('✅ คัดลอกรูปแล้ว — ไปวางในแชท LINE ได้เลย'); }, function () {
       blobP.then(function (b) { return navigator.clipboard.write([new ClipboardItem({ 'image/png': b })]); })
-        .then(function () { done('✅ คัดลอกรูปแล้ว — ไปวางในแชท LINE ได้เลย'); }, fallback);
+        .then(function () { window.DamActivity?.record('copy');done('✅ คัดลอกรูปแล้ว — ไปวางในแชท LINE ได้เลย'); }, fallback);
     });
   } else fallback();
 }
@@ -2159,7 +2160,7 @@ function loadCloud(quiet) {
     var rows = res[0];
     if (!rows.length) { showLogin('บัญชีนี้ยังไม่ได้รับสิทธิ์ดูรายงาน หรือระบบกลางยังไม่มีข้อมูล — ติดต่อเจ้าของระบบ'); return; }
     var keep = cur, keepDay = selDay;
-    isViewer = res[1];
+    isViewer = res[1];if(!isViewer)window.DamActivity?.connect(sb,'report');
     M = buildModel(fromRows(rows)); loadedAt = Date.now(); srcMode = 'cloud';
     if (quiet && !$('app').classList.contains('hidden')) { selDay = keepDay; updLabel(); if (!$('sheet')) go(keep); }
     else showApp();

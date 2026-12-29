@@ -1,0 +1,149 @@
+<!doctype html><html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ประวัติกิจกรรม · ตัวอย่าง</title><style>
+*{box-sizing:border-box}body{background:#edf4fc;color:#173456;font:16px system-ui;margin:0}main{max-width:1060px;padding:14px;margin:auto}.panel{background:white;border:1px solid #d6e4f5;padding:clamp(12px,3vw,28px);border-radius:18px}.view-title{display:flex;align-items:center;justify-content:space-between}h2{font-size:23px;margin:0}.btn{font:inherit;color:#0b568f;border:0;border-radius:10px;background:#e6f3ff;padding:9px 14px;font-weight:700;cursor:pointer}.muted{font-size:14px;color:#4e6b8d}header{background:#123766;color:white;padding:16px;border-radius:13px;margin-bottom:12px;font-weight:bold}
+#actPanel{overflow-wrap:anywhere;color:#183451}
+#actPanel .view-title{flex-wrap:wrap;gap:8px}
+.actTools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:14px 0}
+.actTools input,.actTools select,.actTools button{min-height:44px;width:auto;max-width:100%;min-width:0;font-size:15px}
+.actTools input,.actTools select{border:1px solid #c9daed;background:white;border-radius:10px;color:#153d69;padding:8px;flex:1 1 124px}
+#actQuery{flex:2 1 235px}
+#actStatus{background:#eaf3ff;border-radius:12px;padding:13px 16px;margin:14px 0 5px;font-weight:700;color:#104d93}
+#actRows details{border-bottom:1px solid #dfeaf6}
+#actRows summary{display:flex;gap:14px;align-items:flex-start;padding:16px 6px;cursor:pointer;list-style:none}
+#actRows summary::-webkit-details-marker{display:none}
+#actRows time{font-variant-numeric:tabular-nums;font-size:14px;color:#486485;padding-top:4px}
+#actRows summary:after{content:'›';margin-left:auto;color:#266db9;font-weight:bold}
+#actRows details[open] summary:after{transform:rotate(90deg)}
+#actRows details[open]{background:#f6faff}
+#actRows .actLabel{display:inline-block;padding:4px 9px;border-radius:8px;font-size:13px;font-weight:750;background:#e5efff;color:#1655a0;white-space:nowrap}
+#actRows .add,#actRows .confirm{background:#dcf6ee;color:#056448}
+#actRows .delete{background:#ffebeb;color:#ab273b}
+#actRows .ui{background:#edeafa;color:#5a4396}
+#actRows small{display:block;margin-top:4px;color:#526c8e;font-size:14px}
+.actDiff{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:10px;padding:0 12px 14px}
+.actDiff div{padding:12px;background:white;border:1px solid #dae6f5;border-radius:12px;white-space:pre-line;font-size:15px}
+#actMore{margin-top:14px}
+#actMore[hidden]{display:none}
+@media(max-width:620px){#actRows summary{display:grid;grid-template-columns:auto 1fr auto;gap:6px 10px}#actRows .actText{grid-column:1/3;grid-row:2}#actRows summary:after{grid-column:3;grid-row:1}#actRows .actLabel{justify-self:start}.actTools select{flex:1 1 100%}}
+</style><main><header>ดำรงค์ซีฟู้ด　 /　 POS　 ·　 ข้อมูลสมมติ</header><section class="section active" id="page-activity">
+ <div class="panel" id="actPanel">
+  <div class="view-title"><h2>ประวัติกิจกรรม</h2><button type="button" class="btn secondary" id="actRefresh">↻ โหลดใหม่</button></div>
+  <div class="actTools">
+   <input type="date" id="actDay" aria-label="วันที่ทำกิจกรรม">
+   <button type="button" class="btn outline" id="actToday">วันนี้</button>
+   <select id="actGroup" aria-label="หมวดกิจกรรม"><option value="">ทุกหมวด</option><option>ออเดอร์</option><option>หน้ากล่อง</option><option>บิลและรับเงิน</option><option>จัดซื้อ</option><option>ราคาและสินค้า</option><option>ข้อมูลหลัก</option><option>อื่น ๆ</option></select>
+   <select id="actKind" aria-label="ประเภทกิจกรรม"><option value="">ทุกกิจกรรม</option><option value="add">เพิ่ม / ออกบิล</option><option value="edit">แก้ไข</option><option value="confirm">ยืนยัน</option><option value="delete">ลบ / ยกเลิก</option><option value="ui">เปิดหน้า / คัดลอก / พิมพ์ / ส่งออก</option></select>
+   <input id="actQuery" type="search" placeholder="ค้นหาชื่อ เลขบิล หรือรหัสกล่อง" aria-label="ค้นหากิจกรรม">
+  </div>
+  <div class="small muted" id="actNote">เวลาไทย · รายการแก้ไขแสดงเมื่อซิงค์สำเร็จ · แตะรายการเพื่อดูรายละเอียด</div>
+  <div id="actStatus" role="status"></div>
+  <div id="actRows"></div>
+  <button type="button" class="btn secondary" id="actMore" hidden>ดูเพิ่มอีก 30 รายการ</button>
+ </div>
+</section>
+</main><script>(function(){
+ 'use strict';
+ let client,source,failed=false,token=0,events=[],limit=30;
+ const $=id=>document.getElementById(id);
+ const zones={'pos.orders':'ออเดอร์','pos.boxLabels':'หน้ากล่อง','pos.purchases':'จัดซื้อ','pos.products':'สินค้า POS','pos.customers':'ลูกค้า','pos.suppliers':'Supplier','pos.overrides':'การเลือกแพ','pos.meta':'การตั้งค่า POS',dp_hist_v1:'บิล',dp_pay_v1:'การรับเงิน',dp_cost_v1:'ต้นทุน',dp_billcost_v1:'ต้นทุนบิล',dp_products_v1:'สินค้า',dp_prodcat_v1:'หมวดสินค้า',dp_v4:'ราคาขาย',dp_cust_v1:'ฐานลูกค้า',dp_sales_v1:'ผู้ขาย',dp_comm_v1:'ค่าคอมมิชชัน',dp_fixedcost_v1:'ค่าใช้จ่าย',dp_commpay_v1:'จ่ายค่าคอมมิชชัน',dp_bankinfo_v1:'ข้อมูลธนาคาร',dp_commstart_v1:'ตั้งค่าคอมมิชชัน',home:'หน้าหลัก',price:'ราคา',pos:'POS',bill:'ใบส่งของ',slip:'สลิป',report:'รายงาน'};
+ const ui={open:'เปิดหน้า',copy:'คัดลอก',copy_box:'คัดลอกป้ายกล่อง',copy_boxes:'คัดลอกป้ายทุกกล่อง',copy_bill:'คัดลอกไปออกบิล',copy_purchase:'คัดลอกยอดจัดซื้อ',copy_prices:'คัดลอกราคา',print:'เปิดหน้าพิมพ์',export:'สั่งส่งออกไฟล์',open_boxes:'เปิดหน้ากล่อง',open_purchase:'เปิดจัดซื้อ',open_history:'เปิดประวัติออเดอร์',open_suppliers:'เปิดฐาน Supplier',open_total:'เปิดยอดรวมจัดซื้อ'};
+ const fields={name:'ชื่อ',qty:'จำนวน',items:'รายการสินค้า',boxes:'การจัดกล่อง',date:'วันที่',confirmed:'ยืนยันออเดอร์',confirmedAt:'ยืนยันหน้ากล่อง',labelName:'ชื่อบนป้าย',labelPhone:'เบอร์บนป้าย',labelTransport:'ขนส่งบนป้าย',phone:'เบอร์โทร',note:'หมายเหตุ',notes:'หมายเหตุ',customerId:'ลูกค้า',supplierId:'แพ',price:'ราคา',costs:'ต้นทุน',cHist:'ประวัติทุน',tpHist:'ประวัติราคาขาย',grand:'ยอดรวม',status:'สถานะ',paidAt:'วันที่ชำระ',voidedAt:'ยกเลิกรอบ',transport:'ขนส่ง',cust:'ลูกค้า',hidden:'การแสดงสินค้า',billDisc:'ส่วนลด'};
+ function record(action){
+  if(!client||!Object.prototype.hasOwnProperty.call(ui,action))return;
+  try{Promise.resolve(client.from('damrong_activity').insert({source,action})).then(r=>{if(r.error)failed=true},()=>{failed=true})}catch{failed=true}
+ }
+ function connect(sb,app){
+  if(!sb||client===sb)return;
+  client=sb;source=app;record('open');
+  window.addEventListener('beforeprint',()=>record('print'));
+  if(app==='pos'&&$('page-activity')?.classList.contains('active'))load();
+ }
+ const stamp=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Bangkok',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+ function day(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Bangkok'}).format(new Date())}
+ function describe(e,lookup){
+  const s=e.source,v=e.after_info||e.before_info||{},zone=zones[s]||s;
+  const kind=ui[e.action]?'ui':e.action==='void'?'delete':e.action;
+  const group=s==='pos.orders'||e.action==='open_history'?'ออเดอร์':s==='pos.boxLabels'||['copy_box','copy_boxes','open_boxes'].includes(e.action)?'หน้ากล่อง':
+   ['dp_hist_v1','dp_pay_v1','bill','slip'].includes(s)||e.action==='copy_bill'?'บิลและรับเงิน':
+   s==='pos.purchases'||['open_total','open_purchase','copy_purchase'].includes(e.action)?'จัดซื้อ':
+   ['price','dp_products_v1','dp_prodcat_v1','dp_v4','dp_cost_v1','dp_billcost_v1','pos.products'].includes(s)?'ราคาและสินค้า':
+   ['pos.customers','pos.suppliers','dp_cust_v1'].includes(s)||e.action==='open_suppliers'?'ข้อมูลหลัก':'อื่น ๆ';
+  const action=ui[e.action]||({add:'เพิ่ม',edit:'แก้ไข',confirm:'ยืนยัน',delete:'ลบ',void:'ยกเลิก'})[e.action]||'เปลี่ยน';
+  const title=kind==='ui'?action+' · '+zone:s==='dp_hist_v1'&&kind==='add'?'ออกบิล':s==='pos.boxLabels'&&kind==='add'?'สร้างหน้ากล่อง':action+zone;
+  function who(x){return [x.no,lookup.customers.get(x.cid)||lookup.suppliers.get(x.sid),x.product,s==='pos.customers'?lookup.customers.get(e.ref):s==='pos.suppliers'?lookup.suppliers.get(e.ref):''].filter(Boolean).join(' · ')}
+  function item(i){return (i.name||lookup.products.get(i.pid)||i.pid||'สินค้า')+' × '+(i.qty??'—')+(i.price!=null?' @ '+i.price:'')}
+  function info(x){
+   if(!x)return '';
+   return [who(x),x.date,x.round&&'รอบ '+x.round,x.qty&&x.qty+' กก.',x.amount!=null&&'รับเงิน '+x.amount+' บาท',x.grand!=null&&'ยอด '+x.grand+' บาท',x.status,x.cost!=null&&'ต้นทุน '+x.cost+' บาท · '+x.costDay,x.confirmed!=null&&(x.confirmed?'ยืนยันแล้ว':'รอยืนยัน'),...(x.items||[]).map(item),...(x.boxes||[]).map(b=>b.code+' · '+(b.items||[]).map(item).join(', ')),...(x.prices||[]).map(p=>p.name+' · '+p.price+' บาท')].filter(Boolean).join('\n')
+  }
+  const changed=kind==='edit'||kind==='confirm'?(e.fields||[]).map(k=>fields[k]).filter(Boolean).join(', '):'';
+  const label=[who(v),v.date,v.boxes&&v.boxes.length+' กล่อง',v.qty&&v.qty+' กก.',v.confirmed!=null&&(v.confirmed?'ยืนยันแล้ว':'รอยืนยัน'),changed].filter(Boolean).join(' · ');
+  const old=info(e.before_info),now=info(e.after_info);
+  return {time:stamp.format(new Date(e.happened_at)),kind,group,title,label,old,now,ref:e.ref,search:[title,label,old,now,e.ref].join(' ').toLowerCase()};
+ }
+ function el(tag,text,css){const node=document.createElement(tag);if(text)node.textContent=text;if(css)node.className=css;return node}
+ function draw(){
+  const q=$('actQuery').value.trim().toLowerCase(),g=$('actGroup').value,k=$('actKind').value;
+  const list=events.filter(x=>(!g||x.group===g)&&(!k||x.kind===k)&&x.search.includes(q));
+  $('actStatus').textContent=(list.length?'พบ '+list.length+' กิจกรรม · ล่าสุดก่อน':'ไม่พบกิจกรรมตามตัวกรอง')+(failed?' · มีเหตุการณ์จากหน้านี้ที่ส่งไม่สำเร็จ':'');
+  $('actMore').hidden=list.length<=limit;
+  $('actRows').replaceChildren(...list.slice(0,limit).map(x=>{
+   const d=el('details'),s=el('summary'),txt=el('div',null,'actText'),diff=el('div',null,'actDiff');
+   txt.append(el('b',x.title),el('small',x.label||x.group));
+   s.append(el('time',x.time),el('span',({ui:'ใช้งาน',add:'เพิ่ม',edit:'แก้ไข',delete:'ลบ / ยกเลิก',confirm:'ยืนยัน'})[x.kind],'actLabel '+x.kind),txt);
+   if(x.old)diff.append(el('div','ก่อนเปลี่ยน\n'+x.old));
+   if(x.now)diff.append(el('div','หลังเปลี่ยน\n'+x.now));
+   if(x.ref)diff.append(el('div','รหัสอ้างอิง · '+x.ref));
+   if(!diff.children.length)diff.append(el('div',x.title+' · '+x.time));
+   d.append(s,diff);return d
+  }));
+ }
+ async function load(){
+  const ticket=++token,dt=$('actDay').value||day();
+  $('actDay').value=dt;events=[];limit=30;$('actRows').replaceChildren();$('actMore').hidden=true;
+  $('actStatus').textContent='กำลังโหลดประวัติ…';
+  try{
+   if(!client)throw Error();
+   const start=Date.parse(dt+'T00:00:00+07:00'),out=[];
+   let last;
+   do{
+    let query=client.from('damrong_activity').select('id,happened_at,source,action,ref,fields,before_info,after_info').gte('happened_at',new Date(start).toISOString()).lt('happened_at',new Date(start+86400000).toISOString()).order('happened_at',{ascending:false}).order('id',{ascending:false}).limit(250);
+    if(last)query=query.or('happened_at.lt.'+last.happened_at+',and(happened_at.eq.'+last.happened_at+',id.lt.'+last.id+')');
+    const {data,error}=await query;
+    if(ticket!==token)return;
+    if(error||!data)throw Error();
+    if(!data.length)break;
+    if(last&&last.id===data.at(-1).id)throw Error();
+    out.push(...data);last=data.at(-1);
+   }while(true);
+   const lookup={};let db={};
+   try{db={}}catch{}
+   for(const key of ['customers','suppliers','products'])lookup[key]=new Map((db?.[key]||[]).map(x=>[String(x.id),x.name]));
+   events=out.map(e=>describe(e,lookup));draw();
+  }catch{if(ticket===token)$('actStatus').textContent='โหลดประวัติไม่ได้ โปรดตรวจการเชื่อมต่อ สิทธิ์ และการติดตั้งตารางกิจกรรม'}
+ }
+ function init(){
+  if(!$('actDay'))return;
+  $('actRefresh').onclick=load;$('actToday').onclick=()=>{$('actDay').value=day();load()};
+  $('actDay').onchange=load;
+  for(const id of ['actGroup','actKind','actQuery'])$(id).oninput=()=>{limit=30;if(events.length)draw()};
+  $('actMore').onclick=()=>{limit+=30;draw()};
+ }
+ window.addEventListener('pagehide',()=>{events=[];token++;$('actRows')?.replaceChildren()});
+ window.addEventListener('pageshow',e=>{if(e.persisted&&$('page-activity')?.classList.contains('active'))load()});
+ window.DamActivity={record,connect,load,leave:()=>{token++;events=[];$('actRows')?.replaceChildren()}};
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+})();
+
+const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Bangkok'}).format(new Date());
+const sample=[
+ ['pos.boxLabels','confirm','BX-01',{boxes:[{code:'ญ1',items:[{name:'กุ้งขาว',qty:30}]}],confirmed:true},{boxes:[{code:'ญ1',items:[{name:'กุ้งขาว',qty:30}]}],confirmed:false}],
+ ['dp_hist_v1','add','B-02',{no:'INV-DEMO-002',grand:5400,items:[{name:'กุ้งขาว',qty:30,price:180}]}],
+ ['pos.orders','edit','O-01',{items:[{name:'หอย',qty:20}]},{items:[{name:'หอย',qty:12}]}],
+ ['pos','copy_box'],['pos.purchases','void','P-99',{product:'ปูม้า',qty:4,round:1},{product:'ปูม้า',qty:4,round:1}],
+ ['dp_v4','edit','',{prices:[{name:'ปลา',price:180}]},{prices:[{name:'ปลา',price:170}]}],
+ ['pos.orders','delete','O-03',null,{items:[{name:'ปลา',qty:20}]}],
+ ['price','copy_prices'],['bill','print'],['report','export'],['pos.boxLabels','add','BX-01',{boxes:[{code:'ญ1',items:[{name:'กุ้งขาว',qty:30}]}]}]
+].map(([source,action,ref,after_info,before_info],i)=>({source,action,ref,after_info,before_info,fields:source==='pos.orders'?['items']:[],id:String(i),happened_at:day+'T'+(19-i).toString().padStart(2,'0')+':15:30+07:00'}))
+const fake={from(){let rows=sample;return {insert(){return Promise.resolve({})},select(){return this},gte(k,v){rows=rows.filter(x=>Date.parse(x[k])>=Date.parse(v));return this},lt(k,v){rows=rows.filter(x=>Date.parse(x[k])<Date.parse(v));return this},order(){return this},limit(){return this},or(){rows=[];return this},then(ok){ok({data:rows})}}}}
+DamActivity.connect(fake,'pos')
+</script></html>
