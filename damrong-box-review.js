@@ -41,7 +41,7 @@ async function apiCall(action,fields={}){
  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),32000)
  try{
  const r=await fetch(api,{method:'POST',cache:'no-store',redirect:'error',signal:ctrl.signal,headers:{authorization:'Bearer '+pub,apikey:pub,'content-type':'application/json'},body:JSON.stringify({action,day:d,...fields,jwt:s.data.session.access_token})})
- if(!r.ok)throw Error(({403:'บัญชีนี้ไม่มีสิทธิ์ตรวจรูป หรือหมดเวลาเข้าสู่ระบบ',404:'รูปถูกยกเลิกส่งแล้ว',409:'แผนหรือผลตรวจเปลี่ยนแล้ว กดอัปเดตก่อนตรวจอีกครั้ง',410:'รูปหมดอายุแล้ว',400:'เลือกวันย้อนหลังได้ไม่เกิน 7 วัน'})[r.status]||'เชื่อมต่อระบบตรวจรูปไม่ได้ ลองอัปเดตอีกครั้ง')
+ if(!r.ok)throw Error(({401:'สิทธิ์เชื่อมต่อหมดอายุ กรุณาเข้าสู่ระบบใหม่',403:'บัญชีนี้ไม่มีสิทธิ์ตรวจรูป หรือหมดเวลาเข้าสู่ระบบ',404:'รูปถูกยกเลิกส่งแล้ว',409:'แผนหรือผลตรวจเปลี่ยนแล้ว กดอัปเดตก่อนตรวจอีกครั้ง',410:'รูปหมดอายุแล้ว',400:'เลือกวันย้อนหลังได้ไม่เกิน 7 วัน'})[r.status]||'เชื่อมต่อระบบตรวจรูปไม่ได้ ลองอัปเดตอีกครั้ง')
  return action==='image'?await r.blob():await r.json()
  }finally{clearTimeout(timer)}
 }
@@ -72,6 +72,7 @@ function active(v){
 }
 const match=r=>['match','checked'].includes(r.state),review=r=>['review','stale'].includes(r.state)
 const box=r=>data.boxes.find(b=>b.id===r.key)
+const suggest=r=>data.boxes.find(b=>b.plan===r.suggestPlan)
 function paint(){
  release()
  const {boxes,rows}=data,hits=new Set(rows.filter(match).map(r=>r.key)),need=rows.filter(review)
@@ -98,7 +99,7 @@ function paint(){
  if(!items.length){desk.append(el('div',rows.length?'ไม่มีรูปในหมวดนี้ · ดูรายการที่รอเครื่องอ่านได้ใน “ทุกรูป”':'ยังไม่มีรูปจากกลุ่ม LINE ในวันที่เลือก','card empty'));return}
  const r=items.find(x=>x.id===selected)||items[0];selected=r.id
  const grid=el('div','','grid'),list=el('div','','list'),panel=el('div','','card')
- for(const x of items){const b=box(x),btn=button('รูป '+(rows.indexOf(x)+1)+' · '+fmt(x.time)+' น.',()=>{selected=x.id;pendingEdit=false;note('');paint()},x===r?'selected':'')
+ for(const x of items){const b=box(x)||suggest(x),btn=button('รูป '+(rows.indexOf(x)+1)+' · '+fmt(x.time)+' น.',()=>{selected=x.id;pendingEdit=false;note('');paint()},x===r?'selected':'')
  btn.append(el('small',(b?b.name+' · ':'')+(x.code||'—')),el('small',x.reason,match(x)?'ok':review(x)?'warn':'muted'));list.append(btn)}
  grid.append(list,panel);desk.append(grid)
  const chosen=list.querySelector('.selected');list.scrollTop=Math.max(0,chosen.offsetTop-list.firstChild.offsetTop-30)
@@ -116,7 +117,7 @@ async function save(r,action,b){
  finally{busy=false}
 }
 function detail(panel,r){
- const b=box(r),title=el('h3',b?b.name+' · '+b.code:'รูป '+(data.rows.indexOf(r)+1)+' · '+(r.code||'ไม่พบรหัส'))
+ const b=box(r),title=el('h3',b?b.name+' · '+b.code:suggest(r)?suggest(r).name+' · '+(r.code||'เลือกรหัส'):'รูป '+(data.rows.indexOf(r)+1)+' · '+(r.code||'ไม่พบรหัส'))
  panel.append(title,el('div',r.reason,match(r)?'ok':'warn'))
  const frame=el('div','','viewer'),tools=el('div','','tools'),actions=el('div','','actions')
  const pic=el('img');pic.alt='ป้ายหน้ากล่อง';let scale=1,angle=0,loaded=false
@@ -142,9 +143,9 @@ function detail(panel,r){
  else if(!r.expired){
  if(r.state!=='wait'&&!r.duplicate){
  customer.add(new Option('เลือกลูกค้า',''))
- for(const p of new Set(data.boxes.map(x=>x.plan))){const x=data.boxes.find(y=>y.plan===p);customer.add(new Option((x.name||'ไม่ระบุชื่อ')+(x.confirmed?'':' · แผนรอยืนยัน'),p))}
+ for(const p of new Set([...data.boxes].sort((a,b)=>a.name.localeCompare(b.name,'th')).map(x=>x.plan))){const x=data.boxes.find(y=>y.plan===p);customer.add(new Option((x.name||'ไม่ระบุชื่อ')+(x.confirmed?'':' · แผนรอยืนยัน'),p))}
  customer.onchange=()=>{pendingEdit=true;codes()};code.onchange=()=>{pendingEdit=true;allow()}
- if(b)customer.value=b.plan;codes()
+ if(b||suggest(r))customer.value=(b||suggest(r)).plan;codes()
  if(b?.confirmed&&[...code.options].some(o=>o.value===b.id&&!o.disabled))code.value=b.id
  choose.append(customer,code);panel.append(choose);actions.append(btn)
  }
