@@ -31,7 +31,8 @@ let client,open=false,day=date(),data,filter='review',selected='',epoch=0,serial
 let interval
 const note=m=>$('note').textContent=m
 function release(){serial++;if(imgURL)URL.revokeObjectURL(imgURL);imgURL=null}
-function reset(){epoch++;release();data=null;loading=false;selected='';pendingEdit=false;for(const key of ['desk','stats','tabs','status','note'])$(key).replaceChildren()}
+let follow=null
+function reset(){follow=null;epoch++;release();data=null;loading=false;selected='';pendingEdit=false;for(const key of ['desk','stats','tabs','status','note'])$(key).replaceChildren()}
 let bound=false
 function connect(sb){client=sb;if(!bound)sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT'){client=null;reset();note('กรุณาเข้าสู่ระบบใหม่')}});bound=true;if(open)load()}
 async function apiCall(action,fields={}){
@@ -55,7 +56,7 @@ async function load(quiet=false){
  const next=await apiCall('list')
  if(ep!==epoch||!open)return
  $('status').textContent='อัปเดต '+fmt(Date.now())+' · ตรวจรายการใหม่ทุก 45 วินาที · รอเครื่องอ่าน '+next.rows.filter(r=>r.state==='wait').length+' รูป'
- if(quiet&&busy)return
+ if(busy)return
  if(quiet&&pendingEdit&&data&&JSON.stringify(data)!==JSON.stringify(next)){
  const oldRow=data.rows.find(x=>x.id===selected),fresh=next.rows.find(x=>x.id===selected)
  if(fresh&&JSON.stringify(fresh)===JSON.stringify(oldRow)&&JSON.stringify(next.boxes)===JSON.stringify(data.boxes)){note('มีรายการใหม่ · อัปเดตหลังตรวจรูปนี้เสร็จ');return}
@@ -74,12 +75,16 @@ const match=r=>['match','checked'].includes(r.state),review=r=>['review','stale'
 const box=r=>data.boxes.find(b=>b.id===r.key)
 const suggest=r=>data.boxes.find(b=>b.plan===r.suggestPlan)
 function paint(){
+ const oldList=$('desk').querySelector('.list')
+ const scroll=oldList?.scrollTop||0
+ const oldPicked=oldList?.querySelector('.selected')
+ const offset=oldPicked?oldPicked.getBoundingClientRect().top-oldList.getBoundingClientRect().top:0
  release()
  const {boxes,rows}=data,hits=new Set(rows.filter(match).map(r=>r.key)),need=rows.filter(review)
  const stat=(txt,n,cl)=>{const d=el('div',txt);d.append(el('b',String(n),cl));return d}
  $('stats').replaceChildren(stat('กล่อง POS',boxes.length),stat('รูปจาก LINE',rows.length),stat('ป้ายตรง',hits.size,'ok'),stat('รอตรวจ',need.length,'warn'))
  const tabs=[['review','รอตรวจ',need],['customers','แยกลูกค้า'],['ok','ป้ายตรง',rows.filter(match)],['all','ทุกรูป',rows]]
- $('tabs').replaceChildren(...tabs.map(([k,t,items])=>button(t+(items?' '+items.length:''),()=>{filter=k;selected='';pendingEdit=false;note('');paint()},filter===k?'active':'')))
+ $('tabs').replaceChildren(...tabs.map(([k,t,items])=>button(t+(items?' '+items.length:''),()=>{if(busy||filter===k)return;follow=null;filter=k;selected='';pendingEdit=false;note('');paint()},filter===k?'active':'')))
  const desk=$('desk');desk.replaceChildren()
  if(filter==='customers'){
  const card=el('div','','card');card.append(el('h3','ยังไม่พบป้ายตรง '+(boxes.length-hits.size)+' กล่อง'),el('small','สีเขียว = ป้ายตรง · สีส้ม = มีรูปให้ตรวจ · สีเทา = ยังไม่พบคู่'))
@@ -96,23 +101,50 @@ function paint(){
  search.oninput=draw;draw();card.append(el('p'),search,list);desk.append(card);return
  }
  const items=tabs.find(t=>t[0]===filter)[2]
- if(!items.length){desk.append(el('div',rows.length?'ไม่มีรูปในหมวดนี้ · ดูรายการที่รอเครื่องอ่านได้ใน “ทุกรูป”':'ยังไม่มีรูปจากกลุ่ม LINE ในวันที่เลือก','card empty'));return}
- const r=items.find(x=>x.id===selected)||items[0];selected=r.id
+ if(!items.length&&!follow){desk.append(el('div',rows.length?'ไม่มีรูปในหมวดนี้ · ดูรายการที่รอเครื่องอ่านได้ใน “ทุกรูป”':'ยังไม่มีรูปจากกลุ่ม LINE ในวันที่เลือก','card empty'));return}
+ let r=items.find(x=>x.id===selected)
+ if(follow&&filter==='review'){
+  const same=items.filter(x=>x.id!==follow.id&&follow.plan&&(box(x)||suggest(x))?.plan===follow.plan)
+  r=same.find(x=>x.time>=follow.time)||same[0]
+  if(r)follow=null
+ }else r=r||items[0]
+ selected=r?.id||''
  const grid=el('div','','grid'),list=el('div','','list'),panel=el('div','','card')
- for(const x of items){const b=box(x)||suggest(x),btn=button('รูป '+(rows.indexOf(x)+1)+' · '+fmt(x.time)+' น.',()=>{selected=x.id;pendingEdit=false;note('');paint()},x===r?'selected':'')
+ for(const x of items){const b=box(x)||suggest(x),btn=button('รูป '+(rows.indexOf(x)+1)+' · '+fmt(x.time)+' น.',()=>{
+ if(busy||x.id===selected)return
+ follow=null;selected=x.id;pendingEdit=false;note('')
+ const top=list.scrollTop
+ list.querySelector('.selected')?.classList.remove('selected');btn.classList.add('selected')
+ release();panel.replaceChildren();detail(panel,x);list.scrollTop=top
+ },x===r?'selected':'')
  btn.append(el('small',(b?b.name+' · ':'')+(x.code||'—')),el('small',x.reason,match(x)?'ok':review(x)?'warn':'muted'));list.append(btn)}
  grid.append(list,panel);desk.append(grid)
- const chosen=list.querySelector('.selected');list.scrollTop=Math.max(0,chosen.offsetTop-list.firstChild.offsetTop-30)
- detail(panel,r)
+ if(r)detail(panel,r)
+ else{
+  panel.append(el('h3',follow.name||'บันทึกผลแล้ว'),el('p','ไม่มีรูปอื่นในคิวของลูกค้ารายนี้','ok'))
+  if(items.length)panel.append(button('ตรวจรายการถัดไป',()=>{const next=items.find(x=>x.time>=follow.time)||items[0];follow=null;selected=next.id;paint()},'active'))
+ }
+ const chosen=list.querySelector('.selected')
+ list.scrollTop=scroll
+ if(chosen){
+  const y=chosen.getBoundingClientRect().top-list.getBoundingClientRect().top
+  if(y<0||y+chosen.offsetHeight>list.clientHeight)list.scrollTop+=y-Math.max(0,Math.min(offset,list.clientHeight-chosen.offsetHeight))
+ }
 }
-async function save(r,action,b){
+async function save(r,action,b,choice){
  if(busy)return
+ const focus=b||data.boxes.find(x=>x.plan===choice)||box(r)||suggest(r)
  const ep=epoch
  if(action==='label'&&!confirm('ยืนยันว่าป้ายในรูปตรงกับ '+b.name+' · '+b.code+' ใช่ไหม?'))return
  if(action==='undo'&&!confirm('ถอนผลตรวจรูปนี้เพื่อกลับไปตรวจใหม่?'))return
  busy=true;pendingEdit=true;note('กำลังบันทึกผลตรวจ…')
  try{await apiCall(action,{id:r.id,plan:b?.plan,rev:b?.rev,box:b?.id,stamp:r.stamp})
- if(ep===epoch){busy=false;pendingEdit=false;selected='';await load()}}
+ if(ep===epoch){
+ busy=false;pendingEdit=false
+ if(filter==='review'&&action!=='undo'&&focus)follow={plan:focus.plan,name:focus.name,id:r.id,time:r.time}
+ if(loading){epoch++;loading=false}
+ await load()
+ }}
  catch(e){if(ep===epoch)note(e.message)}
  finally{busy=false}
 }
@@ -149,7 +181,7 @@ function detail(panel,r){
  if(b?.confirmed&&[...code.options].some(o=>o.value===b.id&&!o.disabled))code.value=b.id
  choose.append(customer,code);panel.append(choose);actions.append(btn)
  }
- actions.append(button('ข้ามรูปนี้',()=>save(r,'ignore')))
+ actions.append(button('ข้ามรูปนี้',()=>save(r,'ignore',null,customer.value)))
  }
  panel.append(actions)
  if(r.expired)view.append(el('p','พ้นเวลาเปิดรูป 48 ชั่วโมง','muted'))
