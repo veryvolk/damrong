@@ -2,6 +2,7 @@
 <html lang="th">
 <head>
 <script src="damrong-activity.js?v=2"></script>
+<script defer src="damrong-box-review.js?v=1"></script>
 <style id="ipad-touch">
 *{touch-action:manipulation}
 @media (hover:none) and (pointer:coarse){
@@ -803,6 +804,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   }
   function afterLogin0() {
     window.DamActivity?.connect(sb,'pos');
+    window.DamBoxReview?.connect(sb);
     ready = false;
     reconcile().then(function (r) {
       if (r !== 'ok') return;
@@ -1376,6 +1378,7 @@ main:has(#page-pos.active)>.topbar .sub{color:#dae8ff}
     <button class="nav" data-page="purchase"><span class="ico">▤</span> สรุปยอดจัดซื้อ</button>
     <button class="nav" data-page="history"><span class="ico">◷</span> ประวัติออเดอร์</button>
     <button class="nav" data-page="boxes"><span class="ico">▥</span> หน้ากล่อง</button>
+    <button class="nav" data-page="boxreview"><span class="ico">📷</span> ตรวจรับกล่อง</button>
     <button class="nav" data-page="customers"><span class="ico">♙</span> ฐานข้อมูลลูกค้า</button>
     <button class="nav" data-page="suppliers"><span class="ico">▦</span> ฐานข้อมูล Supplier</button>
     <button class="nav" data-page="products"><span class="ico">◈</span> ฐานข้อมูลสินค้า</button>
@@ -1500,6 +1503,7 @@ main:has(#page-pos.active)>.topbar .sub{color:#dae8ff}
    <div class="panel"><div class="split-head"><div><h2 style="margin-bottom:4px">ฐานข้อมูลสินค้า / ไซซ์</h2><div class="small muted">สินค้าใหม่ที่พิมพ์ใน POS จะเข้าฐานข้อมูลนี้โดยอัตโนมัติหลังบันทึก • แยกไซซ์เป็นคนละรายการ</div></div><button class="btn" onclick="openProductModal()">+ เพิ่มสินค้า</button></div><div id="productList"></div></div>
  
  </section>
+ <section class="section" id="page-boxreview"><div id="boxReader">กำลังเปิดหน้าตรวจรูป… หากไม่แสดงผลให้โหลดหน้าใหม่</div></section>
  <section class="section" id="page-boxes">
    <div class="panel" id="boxQueue"></div>
    <div class="panel">
@@ -2052,7 +2056,7 @@ const opts=(arr,value,placeholder)=>`<option value="">${esc(placeholder||'— �
 function toast(s){$('toast').textContent=s;$('toast').classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('toast').classList.remove('show'),2900)}
 let page='pos',editOrder=null,selectedCustomer=null,productInputs=[{productId:'',qty:''}],modalMode='',modalId=null,modalCallback=null;
 let orderDate=today();$('orderDate').value=orderDate;$('purchaseDate').value=orderDate;$('historyDate').value=orderDate;setTimeout(()=>{if($('boxDate'))$('boxDate').value=orderDate},0);
-function go(name){page=name;document.querySelectorAll('.nav').forEach(x=>x.classList.toggle('active',x.dataset.page===name));document.querySelectorAll('.section').forEach(x=>x.classList.toggle('active',x.id==='page-'+name));$('pageTitle').textContent=({pos:'รับออเดอร์ (POS)',purchase:'สรุปยอดจัดซื้อ',history:'ประวัติออเดอร์',boxes:'หน้ากล่อง',customers:'ฐานข้อมูลลูกค้า',suppliers:'ฐานข้อมูล Supplier',products:'ฐานข้อมูลสินค้า',activity:'ประวัติกิจกรรม',backup:'สำรองข้อมูล'})[name];if(name==='activity'){if(window.DamActivity)window.DamActivity.load();else $('actStatus').textContent='โหลดส่วนประวัติไม่ได้ กรุณาเปิดหน้านี้ใหม่'}else{window.DamActivity?.leave();if(['boxes','purchase','history','suppliers'].includes(name))window.DamActivity?.record('open_'+name);renderAll()}window.scrollTo(0,0)}window.go=go;
+function go(name){page=name;document.querySelectorAll('.nav').forEach(x=>x.classList.toggle('active',x.dataset.page===name));document.querySelectorAll('.section').forEach(x=>x.classList.toggle('active',x.id==='page-'+name));$('pageTitle').textContent=({pos:'รับออเดอร์ (POS)',purchase:'สรุปยอดจัดซื้อ',history:'ประวัติออเดอร์',boxes:'หน้ากล่อง',boxreview:'ตรวจรับกล่อง',customers:'ฐานข้อมูลลูกค้า',suppliers:'ฐานข้อมูล Supplier',products:'ฐานข้อมูลสินค้า',activity:'ประวัติกิจกรรม',backup:'สำรองข้อมูล'})[name];window.DamBoxReview?.active(name==='boxreview');if(name==='boxreview'){window.DamActivity?.leave()}else if(name==='activity'){if(window.DamActivity)window.DamActivity.load();else $('actStatus').textContent='โหลดส่วนประวัติไม่ได้ กรุณาเปิดหน้านี้ใหม่'}else{window.DamActivity?.leave();if(['boxes','purchase','history','suppliers'].includes(name))window.DamActivity?.record('open_'+name);renderAll()}window.scrollTo(0,0)}window.go=go;
 document.querySelectorAll('.nav').forEach(el=>el.addEventListener('click',()=>{go(el.dataset.page);closeNav()}));
 (function(){
  var K='damrong_nav_v1';
