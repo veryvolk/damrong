@@ -74,13 +74,23 @@ function active(v){
 const match=r=>['match','checked'].includes(r.state),review=r=>['review','stale'].includes(r.state)
 const box=r=>data.boxes.find(b=>b.id===r.key)
 const suggest=r=>data.boxes.find(b=>b.plan===r.suggestPlan)
+// Keep the original LINE order and photo numbers outside the pending queue.
+const thaiNames=new Intl.Collator('th',{numeric:true})
+function queueOrder(a,b){
+ const x=a.planInfo,y=b.planInfo
+ if(!x||!y)return Number(!x)-Number(!y)
+ if(x.plan!==y.plan)return thaiNames.compare(x.name,y.name)||String(x.plan).localeCompare(String(y.plan))
+ const number=c=>Number(/^[ญล]\s*([1-9]\d*)$/.exec(c||'')?.[1])||Infinity
+ return number(a.code)-number(b.code)||Date.parse(a.time)-Date.parse(b.time)||String(a.id).localeCompare(String(b.id))
+}
+function queueEntry(r){return {planInfo:box(r)||suggest(r),code:r.code,time:r.time,id:r.id,row:r}}
 function paint(){
  const oldList=$('desk').querySelector('.list')
  const scroll=oldList?.scrollTop||0
  const oldPicked=oldList?.querySelector('.selected')
  const offset=oldPicked?oldPicked.getBoundingClientRect().top-oldList.getBoundingClientRect().top:0
  release()
- const {boxes,rows}=data,hits=new Set(rows.filter(match).map(r=>r.key)),need=rows.filter(review)
+ const {boxes,rows}=data,hits=new Set(rows.filter(match).map(r=>r.key)),need=rows.filter(review).map(queueEntry).sort(queueOrder).map(x=>x.row)
  const stat=(txt,n,cl)=>{const d=el('div',txt);d.append(el('b',String(n),cl));return d}
  $('stats').replaceChildren(stat('กล่อง POS',boxes.length),stat('รูปจาก LINE',rows.length),stat('ป้ายตรง',hits.size,'ok'),stat('รอตรวจ',need.length,'warn'))
  const tabs=[['review','รอตรวจ',need],['customers','แยกลูกค้า'],['ok','ป้ายตรง',rows.filter(match)],['all','ทุกรูป',rows]]
@@ -105,7 +115,7 @@ function paint(){
  let r=items.find(x=>x.id===selected)
  if(follow&&filter==='review'){
   const same=items.filter(x=>x.id!==follow.id&&follow.plan&&(box(x)||suggest(x))?.plan===follow.plan)
-  r=same.find(x=>x.time>=follow.time)||same[0]
+  r=same.find(x=>queueOrder(queueEntry(x),follow)>0)||same[0]
   if(r)follow=null
  }else r=r||items[0]
  selected=r?.id||''
@@ -122,7 +132,7 @@ function paint(){
  if(r)detail(panel,r)
  else{
   panel.append(el('h3',follow.name||'บันทึกผลแล้ว'),el('p','ไม่มีรูปอื่นในคิวของลูกค้ารายนี้','ok'))
-  if(items.length)panel.append(button('ตรวจรายการถัดไป',()=>{const next=items.find(x=>x.time>=follow.time)||items[0];follow=null;selected=next.id;paint()},'active'))
+  if(items.length)panel.append(button('ตรวจรายการถัดไป',()=>{const next=items.find(x=>queueOrder(queueEntry(x),follow)>0)||items[0];follow=null;selected=next.id;paint()},'active'))
  }
  const chosen=list.querySelector('.selected')
  list.scrollTop=scroll
@@ -141,7 +151,7 @@ async function save(r,action,b,choice){
  try{await apiCall(action,{id:r.id,plan:b?.plan,rev:b?.rev,box:b?.id,stamp:r.stamp})
  if(ep===epoch){
  busy=false;pendingEdit=false
- if(filter==='review'&&action!=='undo'&&focus)follow={plan:focus.plan,name:focus.name,id:r.id,time:r.time}
+ if(filter==='review'&&action!=='undo'&&focus)follow={plan:focus.plan,name:focus.name,planInfo:focus,code:b?.code||r.code,id:r.id,time:r.time}
  if(loading){epoch++;loading=false}
  await load()
  }}
