@@ -16,6 +16,10 @@ root.innerHTML=`<style>
 :host-context(html[data-theme=dark]) .ok{color:#66e7b6}
 :host-context(html[data-theme=dark]) .warn{color:#ffc67c}
 :host-context(html[data-theme=dark]) .tag{background:#253750;color:#ebf5ff}
+.queueGroup{margin-bottom:14px}.groupHead{position:sticky;top:0;z-index:1;border-radius:12px;background:#103b6f;color:#fff;padding:10px 12px;margin:0 0 6px;overflow-wrap:anywhere;box-shadow:0 2px 5px #11365e18}
+.groupHead h3{margin:0;font-size:16px;line-height:1.4}.groupHead .counts{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:5px;font-size:14px;font-weight:600}.counts .manual{color:#98f2c9}.counts .auto{color:#b4e2ff}.counts .left{background:#ffe8b4;color:#764306;padding:1px 7px;border-radius:8px}.counts .done{color:#073d2b;background:#adf6ce;padding:1px 7px;border-radius:8px}
+.queueGroup button{scroll-margin-top:108px}.queueGroup button b{color:inherit;font-weight:800}.queueGroup button small{font-size:14px}
+@media(max-width:690px){.list.grouped{max-height:clamp(245px,38vh,340px)}.groupHead{padding:8px 10px}}
 </style>
 <div class="bar"><div class="tools"><input aria-label="วันที่ส่งรูป" type="date" id="day"><button id="now">วันนี้</button><button id="prev">เมื่อวาน</button></div><button id="refresh">↻ อัปเดต</button></div>
 <div class="stats" id="stats"></div><div class="muted" id="status" role="status"></div>
@@ -84,6 +88,28 @@ function queueOrder(a,b){
  return number(a.code)-number(b.code)||Date.parse(a.time)-Date.parse(b.time)||String(a.id).localeCompare(String(b.id))
 }
 function queueEntry(r){return {planInfo:box(r)||suggest(r),code:r.code,time:r.time,id:r.id,row:r}}
+function countPlan(plan,boxes,rows){
+ const ids=new Set(boxes.filter(b=>b.plan===plan).map(b=>b.id))
+ const manual=new Set(),auto=new Set()
+ for(const row of rows){
+  if(!ids.has(row.key))continue
+  if(row.state==='checked')manual.add(row.key)
+  if(row.state==='match')auto.add(row.key)
+ }
+ for(const id of manual)auto.delete(id)
+ return {total:ids.size,manual:manual.size,auto:auto.size,left:ids.size-manual.size-auto.size}
+}
+function groupHead(b){
+ const head=el('div','','groupHead')
+ head.append(el('h3',b?b.name||'ไม่มีชื่อบนป้าย':'ยังระบุลูกค้าไม่ได้'))
+ if(!b)return head
+ const n=countPlan(b.plan,data.boxes,data.rows),counts=el('div','','counts')
+ counts.append(el('span','รวม '+n.total+' กล่อง'),el('span','ยืนยันแล้ว '+n.manual,'manual'))
+ if(n.auto)counts.append(el('span','ตรงอัตโนมัติ '+n.auto,'auto'))
+ counts.append(el('span','เหลือ '+n.left,n.left?'left':'done'))
+ head.append(counts)
+ return head
+}
 function paint(){
  const oldList=$('desk').querySelector('.list')
  const scroll=oldList?.scrollTop||0
@@ -120,25 +146,37 @@ function paint(){
  }else r=r||items[0]
  selected=r?.id||''
  const grid=el('div','','grid'),list=el('div','','list'),panel=el('div','','card')
- for(const x of items){const b=box(x)||suggest(x),btn=button('รูป '+(rows.indexOf(x)+1)+' · '+fmt(x.time)+' น.',()=>{
+ let parent=list,previous
+ const grouped=filter==='review'
+ if(grouped)list.classList.add('grouped')
+ for(const x of items){
+ const b=box(x)||suggest(x)
+ if(grouped&&(parent===list||previous!==b?.plan)){
+  previous=b?.plan;parent=el('section','','queueGroup');parent.append(groupHead(b));list.append(parent)
+ }
+ const btn=button('รูป '+(rows.indexOf(x)+1)+' · '+fmt(x.time)+' น.',()=>{
  if(busy||x.id===selected)return
  follow=null;selected=x.id;pendingEdit=false;note('')
  const top=list.scrollTop
  list.querySelector('.selected')?.classList.remove('selected');btn.classList.add('selected')
  release();panel.replaceChildren();detail(panel,x);list.scrollTop=top
  },x===r?'selected':'')
- btn.append(el('small',(b?b.name+' · ':'')+(x.code||'—')),el('small',x.reason,match(x)?'ok':review(x)?'warn':'muted'));list.append(btn)}
+ if(grouped)btn.prepend(el('b',(x.code||'ไม่พบรหัส')+'  ·  '))
+ else btn.append(el('small',(b?b.name+' · ':'')+(x.code||'—')))
+ btn.append(el('small',x.reason,match(x)?'ok':review(x)?'warn':'muted'));parent.append(btn)}
  grid.append(list,panel);desk.append(grid)
  if(r)detail(panel,r)
  else{
-  panel.append(el('h3',follow.name||'บันทึกผลแล้ว'),el('p','ไม่มีรูปอื่นในคิวของลูกค้ารายนี้','ok'))
+  const finished=boxes.find(b=>b.plan===follow.plan)
+  panel.append(finished?groupHead(finished):el('h3',follow.name||'บันทึกผลแล้ว'),el('p','ไม่มีรูปอื่นในคิวของลูกค้ารายนี้','ok'))
   if(items.length)panel.append(button('ตรวจรายการถัดไป',()=>{const next=items.find(x=>queueOrder(queueEntry(x),follow)>0)||items[0];follow=null;selected=next.id;paint()},'active'))
  }
  const chosen=list.querySelector('.selected')
  list.scrollTop=scroll
  if(chosen){
   const y=chosen.getBoundingClientRect().top-list.getBoundingClientRect().top
-  if(y<0||y+chosen.offsetHeight>list.clientHeight)list.scrollTop+=y-Math.max(0,Math.min(offset,list.clientHeight-chosen.offsetHeight))
+  const sticky=grouped?chosen.parentElement.firstElementChild.offsetHeight+6:0
+  if(y<sticky||y+chosen.offsetHeight>list.clientHeight)list.scrollTop+=y-Math.max(sticky,Math.min(offset,list.clientHeight-chosen.offsetHeight))
  }
 }
 async function save(r,action,b,choice){
